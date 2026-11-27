@@ -1,0 +1,12 @@
+REVISÃO DO ACESSO VISITANTE
+Correções:
+1. Formulário capacity-report-form identificado como exportação, liberando botão e envio do PDF da calculadora.
+2. Botões de navegação e exportação reconhecidos antes dos bloqueios por palavras genéricas.
+3. Carregar saldos, conferir estoque, salvar/remover capacidade no painel e demais ações de registro bloqueadas.
+4. Consulta de cenário não grava sobre o cenário salvo do navegador.
+5. Eliminada a permissão ampla de gravação para qualquer chave contendo capacity/cenario/display.
+6. Proteção de remoção e limpeza do armazenamento, de gravações IndexedDB e de módulos aninhados.
+7. Código de cálculo/PDF e credenciais já configuradas preservados.
+
+Verificação executada em ambiente isolado: 19 ações de interface, clique e envio do formulário real de PDF, consulta sem persistência, gravação/remoção/limpeza, módulos aninhados, permissões de operador/admin e comparação integral do HTML original.
+Limite: não foi executada nesta entrega uma sessão visual no navegador nem a geração do PDF com a base operacional real. O código do gerador de PDF permanece inalterado.

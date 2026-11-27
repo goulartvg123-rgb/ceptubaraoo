@@ -1,0 +1,21 @@
+LOGIN E CADASTRO — PERFIS LOCAIS
+Extraia todo o ZIP e abra index.html. Mantenha perfis-locais.js ao lado do HTML.
+Administrador inicial: Vinicius Gomes
+Senha inicial: viniciusg35
+Acesse Minha senha para trocar a senha.
+Novos cadastros entram como Visitante. Em Usuários, o administrador vê todos os cadastros locais, pode desativá-los e atribuir Operador ou Visitante.
+Operador: acesso livre às funções do aplicativo. Apenas o administrador gerencia contas/cargos.
+Visitante: consulta todas as abas, usa a calculadora e baixa arquivos/relatórios. Não grava conferências, manutenção, cautelas, missões ou locais.
+Alterações de cargo encerram a sessão do usuário afetado; ele deve entrar novamente.
+Esta distribuição é leve; assets e modelos externos não estão incluídos. Copie essas pastas da versão completa para disponibilizar o acervo.
+Os cadastros e lançamentos são locais por navegador/origem. Não há sincronização ou proteção de servidor. Este controle é para demonstração local e pode ser contornado por quem controla o computador. Usuários já existentes no mesmo navegador são preservados. A senha inicial não é reaplicada após troca.
+
+REVISÃO DO VISITANTE
+PDF do motor liberado inclusive envio do formulário de identificação. PDF, JSON, CSV e impressão de consulta permitidos. Visitante não salva destaques de capacidade no painel nem configurações, não carrega saldos e não grava registros. Consulta de cenário fica em memória, sem alterar o cenário salvo. Proteções aplicadas também a módulos aninhados, gravação IndexedDB e remoção/limpeza de armazenamento local. Conta, senhas e demais perfis preservados.
+
+ADMINISTRADORES POR EQUIPAGEM
+Vinicius Gomes: Bailey e Portada.
+Thiago Cunha: Passadeira. Senha inicial: thiagocunha09
+Diogo Cintra: Bote e Motor. Senha inicial: diogocintracep
+As três contas possuem cargo Administrador. As responsabilidades aparecem em Usuários e na identificação da sessão. A migração é aplicada uma única vez, sem duplicar contas ou redefinir senhas existentes. Se um usuário com o mesmo nome já estiver cadastrado, sua senha atual é preservada.
+Esta entrega cadastra as responsabilidades. A autorização exclusiva de ações sensíveis por equipagem ainda não foi implementada; as permissões administrativas continuam globais nesta versão local.
