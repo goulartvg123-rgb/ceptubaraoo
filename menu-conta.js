@@ -20,6 +20,7 @@ async function carregarConta() {
       !geral && !equipagens.some(equipagem => equipagem.papel === 'administrador');
     const operacaoAutorizada = geral || equipagens.some(e => ['administrador', 'operador'].includes(e.papel));
     document.getElementById('menu-materiais').hidden = !operacaoAutorizada;
+    document.getElementById('menu-cautelas').hidden = !operacaoAutorizada;
     document.getElementById('menu-operacao').hidden = !operacaoAutorizada;
   } catch (error) {
     if (!document.documentElement.classList.contains('sessao-confirmada') || error.status === 401) {

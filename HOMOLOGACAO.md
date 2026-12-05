@@ -52,7 +52,7 @@ Implementar em branch → testar SQL e permissões → testar navegação autent
 | Material-carga e conferência física | Consulta ao saldo oficial, físico e apto. Registro parcial ou total, contagem e histórico de divergências. O registro da conferência não lança movimentação nem retifica a carga oficial. |
 | Auditoria e relatórios | Consulta administrativa por equipagem para os eventos integrados e versão imprimível do histórico operacional. |
 | Bailey | Motor v12 e planilha preservados. O painel de homologação mostra o legado Bailey a quem tem permissão Bailey ou é Administrador Geral. |
-| Cautelas e devoluções | Histórico, pendências e condição dos itens devolvidos consultados no servidor. A emissão de cautelas e a gravação de devoluções pela interface estão pendentes. |
+| Cautelas e devoluções | Emissão administrativa com participantes ativos vinculados à equipagem, devolução parcial ou integral por item, pendências e histórico. Uma devolução alterada gera ocorrência de manutenção. |
 | Manutenção e disponibilidade | Consulta de ocorrências e bloqueios, transição de estados e registro de resultados quantificados. Recuperação recompõe o saldo apto pelos gatilhos existentes. A programação preventiva e a abertura manual de ocorrências estão pendentes. |
 | Capacidade operacional | Calculadora Bailey preservada. A integração de componentes e saldos homologados do Supabase com o motor está pendente. |
 
@@ -61,10 +61,10 @@ O repositório e o pacote estático legado são públicos. O menu esconde o prot
 ### Verificação
 
 - `npm ci`, `npx playwright install chromium` e `npm run test:e2e`. A suíte inicia o servidor da própria branch localmente. Para usar Chromium instalado, defina `CEP_CHROMIUM`; em ambiente com proxy e CA corporativa, configure a CA no Node sem desabilitar a validação TLS.
-- Onze cenários Playwright passaram. A suíte simula respostas para testar as transições do navegador e verifica contra a Data API real a recusa de consulta anônima.
+- Doze cenários Playwright passaram. A suíte simula respostas para testar as transições do navegador e verifica contra a Data API real a recusa de consulta anônima.
 - Três verificações no Chromium com Supabase real passaram. A primeira cobriu login, solicitação, aprovação, leitura após concessão, bloqueio HTTP 403 em outra equipagem e logout. A segunda registrou contagem parcial e consultou a divergência real de 10 esperado e 8 contado. A terceira confirmou o histórico operacional e a auditoria administrativa, com HTTP 403 para o operador.
-- O SQL transacional em `supabase/tests/fluxo_integrado_acesso.sql` passou no banco de homologação. Verificou recusa, escopo de decisão e de leitura, auditoria, rejeição de conferência total incompleta, rejeição de item de outra equipagem, reenvio idempotente preservação da carga oficial, pendências de cautela, devolução alterada, transição de manutenção, resultado parcial e recomposição de disponibilidade.
-- Migrações `20261205211726`, `20261205212314`, `20261205213301` e `20261205213642` aplicadas no Supabase de desenvolvimento.
+- O SQL transacional em `supabase/tests/fluxo_integrado_acesso.sql` passou no banco de homologação. Verificou recusa, escopo de decisão e de leitura, auditoria, rejeição de conferência total incompleta, rejeição de item de outra equipagem, reenvio idempotente preservação da carga oficial, emissão administrativa, recusa acima do saldo apto, devolução acima da pendência, devolução alterada, transição de manutenção, resultado parcial e recomposição de disponibilidade.
+- Migrações `20261205211726`, `20261205212314`, `20261205213301`, `20261205213642` e `20261205214022` aplicadas no Supabase de desenvolvimento.
 
 ### Dados fictícios e limpeza seletiva
 
@@ -79,8 +79,11 @@ O repositório e o pacote estático legado são públicos. O menu esconde o prot
 2. Entre como Administrador Geral, confira a lista existente e designe uma conta de ensaio como administradora de uma equipagem fictícia. Confirme que o login abre a página principal e que a gestão aparece no menu.
 3. Use outra conta de ensaio para solicitar operação em duas equipagens fictícias. Aprove um pedido e recuse o outro como os respectivos administradores. Confirme o histórico do solicitante, a ausência de decisão fora do escopo e a trilha de auditoria.
 4. Entre como operador aprovado, confira os saldos, registre uma conferência parcial com divergência e tente finalizar uma conferência total com um item ausente. Valide os itens e os saldos antes e depois. Repita a consulta como conta sem acesso.
-5. Consulte Histórico operacional como administrador e como operador, confira o escopo da auditoria e gere o PDF de ensaio. Em uma ocorrência fictícia, registre recuperação e inservibilidade e confira o saldo apto.
-6. Com acesso Bailey, execute um cenário já conhecido no motor v12 e compare montagem e classe com a planilha. Teste sessão expirada e encerramento de sessão.
-7. Antes do aceite final, conclua os fluxos operacionais pendentes, valide documentos e relatórios com casos do responsável, execute a limpeza seletiva e revise a exposição de ativos legados antes de publicar.
+5. Vincule os perfis fictícios a militares ativos e conceda acesso à mesma equipagem. Como administrador vinculado, emita uma cautela fictícia com referência de documento. Registre devolução parcial e devolução alterada e confira cautelado, pendência e ocorrência gerada. Tente exceder o saldo e a pendência.
+6. Consulte Histórico operacional como administrador e como operador, confira o escopo da auditoria e gere o PDF de ensaio. Na ocorrência fictícia, registre recuperação e inservibilidade e confira o saldo apto.
+7. Com acesso Bailey, execute um cenário já conhecido no motor v12 e compare montagem e classe com a planilha. Teste sessão expirada e encerramento de sessão.
+8. Antes do aceite final, conclua os fluxos operacionais pendentes, valide documentos e relatórios com casos do responsável, execute a limpeza seletiva e revise a exposição de ativos legados antes de publicar.
 
 Após remover os dados fictícios, a tabela de materiais do Supabase ficou sem registros. A base Bailey legada continua no repositório. A entrada dos materiais legítimos no Supabase requer o vínculo entre os códigos e as equipagens, a referência de carga e o saldo inicial de cada material.
+
+A emissão usa o militar associado à conta administrativa como autorizador. O registro de devolução usa o militar associado à conta que recebe o item. O formulário registra a referência do documento. A vinculação de militares a contas, os modelos oficiais de documentos e o aceite da regra de autorização ficam para validação do responsável.

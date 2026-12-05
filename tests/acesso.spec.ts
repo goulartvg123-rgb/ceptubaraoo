@@ -180,3 +180,43 @@ test('operador registra recuperação e atualiza a ocorrência de manutenção',
   await expect(page.getByText('Resultado de manutenção registrado.')).toBeVisible();
   await expect(page.getByRole('row', { name: /Ensaio recuperado 0 1/ })).toBeVisible();
 });
+
+test('administrador emite cautela e registra devolução parcial de item alterado', async ({ page }) => {
+  const materiais = [{ id: 'material-1', codigo: 'HML', nome: 'Pranchão', apto: 10 }];
+  const pendencias: object[] = [];
+  await page.route(base + '/rest/v1/rpc/preparar_cautelas', route => route.fulfill({
+    json: {
+      vinculado: true, pode_emitir: true, materiais, pendencias,
+      militares: [{ id: 'militar-1', nome: 'HML militar' }],
+    },
+  }));
+  await page.route(base + '/rest/v1/rpc/emitir_cautela', async route => {
+    expect(route.request().postDataJSON()).toMatchObject({
+      p_equipagem: equipagem.id, p_documento: 'HML-1', p_finalidade: 'Ensaio',
+      p_itens: [{ material_id: materiais[0].id, quantidade: 4 }],
+    });
+    pendencias.push({ id: 'item-1', codigo: 'HML', nome: 'Pranchão', finalidade: 'Ensaio', pendente: 4 });
+    await route.fulfill({ json: 'cautela-1' });
+  });
+  await page.route(base + '/rest/v1/rpc/registrar_devolucao_item', async route => {
+    expect(route.request().postDataJSON()).toMatchObject({
+      p_equipagem: equipagem.id, p_item: 'item-1', p_quantidade: 2,
+      p_condicao: 'alterado', p_observacao: 'Avaria HML',
+    });
+    await route.fulfill({ json: 'devolucao-1' });
+  });
+  await simularSessao(page, 'administrador');
+  await page.getByRole('link', { name: 'Cautelas e devoluções' }).click();
+  await page.getByLabel('Recebedor').selectOption('militar-1');
+  await page.getByLabel('Entregador').selectOption('militar-1');
+  await page.getByLabel('Referência do documento').fill('HML-1');
+  await page.getByLabel('Finalidade').fill('Ensaio');
+  await page.getByLabel('HML · Pranchão').fill('4');
+  await page.getByRole('button', { name: 'Emitir cautela' }).click();
+  await expect(page.getByText('Cautela emitida.')).toBeVisible();
+  await page.getByLabel('Quantidade', { exact: true }).fill('2');
+  await page.getByLabel('Condição').selectOption('alterado');
+  await page.getByLabel('Observação').fill('Avaria HML');
+  await page.getByRole('button', { name: 'Registrar devolução' }).click();
+  await expect(page.getByText('Devolução registrada.')).toBeVisible();
+});

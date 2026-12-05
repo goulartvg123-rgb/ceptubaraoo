@@ -23,6 +23,8 @@ declare
   item_cautela uuid := gen_random_uuid();
   devolucao uuid := gen_random_uuid();
   militar uuid := gen_random_uuid();
+  militar_operador uuid := gen_random_uuid();
+  itens_cautela jsonb;
 begin
   select usuario_id into strict geral from gestao.administrador_geral;
 
@@ -45,17 +47,11 @@ begin
   from unnest(array[material_a, material_a2, material_b]) id;
 
   insert into gestao.militares(id, graduacao, nome_completo, nome_guerra)
-  values (militar, 'HML', 'HML militar teste', 'HML');
+  values (militar, 'HML', 'HML militar administrador', 'HML ADM'),
+         (militar_operador, 'HML', 'HML militar operador', 'HML OP');
+  update gestao.perfis set militar_id = militar where usuario_id = administrador;
   insert into gestao.movimentos_material(material_id, origem, destino, quantidade, justificativa)
   values (material_a, 'externo', 'apto_livre', 10, 'HML saldo inicial');
-  insert into gestao.cautelas(id, equipagem_id, recebedor_id, entregador_id, autorizador_id, finalidade)
-  values (cautela, a, militar, militar, militar, 'HML cautela');
-  insert into gestao.itens_cautela(id, cautela_id, equipagem_id, material_id, quantidade)
-  values (item_cautela, cautela, a, material_a, 4);
-  insert into gestao.devolucoes(id, cautela_id, recebedor_id) values (devolucao, cautela, militar);
-  insert into gestao.itens_devolucao(devolucao_id, cautela_id, item_cautela_id, quantidade, condicao, observacao)
-  values (devolucao, cautela, item_cautela, 2, 'alterado', 'HML manutenção');
-
   set local role authenticated;
   perform set_config('request.jwt.claims', jsonb_build_object('sub', geral, 'role', 'authenticated')::text, true);
   assert (public.contexto_equipagens()->>'geral')::boolean, 'Administrador Geral ausente';
@@ -123,6 +119,36 @@ begin
   exception when insufficient_privilege then null;
   end;
 
+  reset role;
+  update gestao.perfis set militar_id = militar_operador where usuario_id = solicitante;
+  set local role authenticated;
+  itens_cautela := jsonb_build_array(jsonb_build_object('material_id', material_a, 'quantidade', 4));
+  begin
+    perform public.emitir_cautela(a, cautela, militar_operador, militar, 'HML cautela', 'HML-1', itens_cautela);
+    raise exception 'Operador emitiu cautela administrativa';
+  exception when insufficient_privilege then null;
+  end;
+
+  perform set_config('request.jwt.claims', jsonb_build_object('sub', administrador, 'role', 'authenticated')::text, true);
+  assert (public.preparar_cautelas(a)->>'pode_emitir')::boolean;
+  assert public.emitir_cautela(a, cautela, militar_operador, militar, 'HML cautela', 'HML-1', itens_cautela) = cautela;
+  assert public.emitir_cautela(a, cautela, militar_operador, militar, 'HML cautela', 'HML-1', itens_cautela) = cautela;
+  begin
+    perform public.emitir_cautela(a, gen_random_uuid(), militar_operador, militar, 'HML saldo', 'HML-2',
+      jsonb_build_array(jsonb_build_object('material_id', material_a, 'quantidade', 7)));
+    raise exception 'Cautela excedeu saldo apto';
+  exception when check_violation then null;
+  end;
+
+  perform set_config('request.jwt.claims', jsonb_build_object('sub', solicitante, 'role', 'authenticated')::text, true);
+  item_cautela := (public.preparar_cautelas(a)->'pendencias'->0->>'id')::uuid;
+  begin
+    perform public.registrar_devolucao_item(a, gen_random_uuid(), item_cautela, 5, 'apto', null);
+    raise exception 'Devolução excedeu pendência';
+  exception when check_violation then null;
+  end;
+  assert public.registrar_devolucao_item(a, devolucao, item_cautela, 2, 'alterado', 'HML manutenção') = devolucao;
+  assert public.registrar_devolucao_item(a, devolucao, item_cautela, 2, 'alterado', 'HML manutenção') = devolucao;
   contexto := public.consultar_operacao_equipagem(a);
   assert (contexto->'cautelas'->0->>'pendente')::integer = 2, 'Pendência de cautela incorreta';
   assert (contexto->'devolucoes'->0->>'alterados')::integer = 2, 'Devolução alterada ausente';

@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cautelas e devoluções · CEP Tubarão</title><link rel="stylesheet" href="./conta.css">
+<script src="./sessao.js" defer></script><script src="./cautelas.js" defer></script>
+</head>
+<body><main>
+<a href="./index.html">Página principal</a>
+<h1>Cautelas e devoluções</h1>
+<p id="status" role="status">Consultando seu acesso…</p>
+<section id="escopo" hidden><label>Equipagem <select id="equipagem"></select></label></section>
+<p id="resultado" role="status"></p>
+<section id="emissao" hidden>
+<h2>Emitir cautela</h2>
+<form id="emitir">
+<label>Recebedor <select name="p_recebedor" required></select></label>
+<label>Entregador <select name="p_entregador" required></select></label>
+<label>Referência do documento <input name="p_documento" maxlength="200" required></label>
+<label>Finalidade <textarea name="p_finalidade" maxlength="500" rows="2" required></textarea></label>
+<p>Informe a quantidade dos materiais cautelados.</p>
+<div id="materiais"></div>
+<button type="submit">Emitir cautela</button>
+</form>
+</section>
+<section id="retorno" hidden>
+<h2>Registrar devolução</h2>
+<p id="status-retorno"></p>
+<form id="devolver" hidden>
+<label>Item pendente <select name="p_item" required></select></label>
+<label>Quantidade <input name="p_quantidade" type="number" min="1" step="1" required></label>
+<label>Condição <select name="p_condicao"><option value="apto">Apto</option><option value="alterado">Alterado</option></select></label>
+<label>Observação <textarea name="p_observacao" maxlength="1000" rows="2"></textarea></label>
+<button type="submit">Registrar devolução</button>
+</form>
+</section>
+<p><a href="./operacao.html">Consultar histórico operacional</a></p>
+</main></body></html>
