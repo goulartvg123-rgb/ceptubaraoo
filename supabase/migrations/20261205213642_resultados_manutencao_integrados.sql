@@ -125,4 +125,3 @@ begin
     order by a.ocorrido_em desc, a.id desc limit 100;
 end;
 $$;
-
