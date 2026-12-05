@@ -12,3 +12,9 @@ li{margin:.5em 0;overflow-wrap:anywhere}
 table{width:100%;border-collapse:collapse}
 th,td{padding:8px;text-align:left;border-bottom:1px solid #dce3dc}
 .table-scroll{overflow:auto}
+@media print{
+  main{max-width:none;margin:0;padding:0}
+  main > a,main > p:last-child,button{display:none}
+  .table-scroll{overflow:visible}
+  tr{break-inside:avoid}
+}

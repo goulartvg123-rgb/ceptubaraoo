@@ -17,6 +17,12 @@ declare
   material_b uuid := gen_random_uuid();
   conferencia uuid := gen_random_uuid();
   contagem jsonb;
+  ocorrencia uuid;
+  resultado uuid := gen_random_uuid();
+  cautela uuid := gen_random_uuid();
+  item_cautela uuid := gen_random_uuid();
+  devolucao uuid := gen_random_uuid();
+  militar uuid := gen_random_uuid();
 begin
   select usuario_id into strict geral from gestao.administrador_geral;
 
@@ -37,6 +43,18 @@ begin
   insert into gestao.material_carga(material_id, quantidade_anterior, quantidade_nova, tipo, documento, justificativa)
   select id, 0, 10, 'inicial', 'HML', 'HML fixture'
   from unnest(array[material_a, material_a2, material_b]) id;
+
+  insert into gestao.militares(id, graduacao, nome_completo, nome_guerra)
+  values (militar, 'HML', 'HML militar teste', 'HML');
+  insert into gestao.movimentos_material(material_id, origem, destino, quantidade, justificativa)
+  values (material_a, 'externo', 'apto_livre', 10, 'HML saldo inicial');
+  insert into gestao.cautelas(id, equipagem_id, recebedor_id, entregador_id, autorizador_id, finalidade)
+  values (cautela, a, militar, militar, militar, 'HML cautela');
+  insert into gestao.itens_cautela(id, cautela_id, equipagem_id, material_id, quantidade)
+  values (item_cautela, cautela, a, material_a, 4);
+  insert into gestao.devolucoes(id, cautela_id, recebedor_id) values (devolucao, cautela, militar);
+  insert into gestao.itens_devolucao(devolucao_id, cautela_id, item_cautela_id, quantidade, condicao, observacao)
+  values (devolucao, cautela, item_cautela, 2, 'alterado', 'HML manutenção');
 
   set local role authenticated;
   perform set_config('request.jwt.claims', jsonb_build_object('sub', geral, 'role', 'authenticated')::text, true);
@@ -102,6 +120,48 @@ begin
   begin
     perform public.consultar_material_carga(b);
     raise exception 'Operador consultou uma equipagem sem autorização';
+  exception when insufficient_privilege then null;
+  end;
+
+  contexto := public.consultar_operacao_equipagem(a);
+  assert (contexto->'cautelas'->0->>'pendente')::integer = 2, 'Pendência de cautela incorreta';
+  assert (contexto->'devolucoes'->0->>'alterados')::integer = 2, 'Devolução alterada ausente';
+  assert (contexto->'manutencao'->0->>'pendente')::integer = 2, 'Ocorrência de manutenção ausente';
+  ocorrencia := (contexto->'manutencao'->0->>'id')::uuid;
+  begin
+    perform public.registrar_resultado_manutencao(b, ocorrencia, resultado, 1, 'recuperado', 'HML recuperação');
+    raise exception 'Operador registrou manutenção fora da equipagem';
+  exception when insufficient_privilege then null;
+  end;
+  perform public.avancar_ocorrencia_manutencao(a, ocorrencia, 'avaliacao', 'aguardando_manutencao');
+  perform public.avancar_ocorrencia_manutencao(a, ocorrencia, 'aguardando_manutencao', 'em_manutencao');
+  assert public.registrar_resultado_manutencao(a, ocorrencia, resultado, 1, 'recuperado', 'HML recuperação') = resultado;
+  assert public.registrar_resultado_manutencao(a, ocorrencia, resultado, 1, 'recuperado', 'HML recuperação') = resultado;
+  begin
+    perform public.registrar_resultado_manutencao(a, ocorrencia, gen_random_uuid(), 2, 'recuperado', 'HML excesso');
+    raise exception 'Resultado excedeu pendência';
+  exception when check_violation then null;
+  end;
+  perform public.registrar_resultado_manutencao(a, ocorrencia, gen_random_uuid(), 1, 'inservivel', 'HML baixa');
+  assert (public.consultar_operacao_equipagem(a)->'manutencao'->0->>'estado') = 'encerrado_misto';
+  assert (public.consultar_material_carga(a)->'materiais'->0->>'apto')::integer = 7, 'Disponibilidade incorreta';
+  begin
+    perform public.consultar_operacao_equipagem(b);
+    raise exception 'Operador consultou histórico de outra equipagem';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform public.consultar_auditoria_equipagem(a);
+    raise exception 'Operador consultou auditoria administrativa';
+  exception when insufficient_privilege then null;
+  end;
+  perform set_config('request.jwt.claims', jsonb_build_object('sub', administrador, 'role', 'authenticated')::text, true);
+  assert exists (
+    select 1 from public.consultar_auditoria_equipagem(a) where tabela = 'conferencias' and acao = 'INSERT'
+  ), 'Conferência não consta da auditoria';
+  begin
+    perform public.consultar_auditoria_equipagem(b);
+    raise exception 'Administrador consultou auditoria de outra equipagem';
   exception when insufficient_privilege then null;
   end;
 

@@ -137,3 +137,46 @@ test('operador registra a contagem física parcial e consulta a divergência', a
   await page.getByLabel('Conferência para detalhar').selectOption({ index: 1 });
   await expect(page.getByRole('row', { name: /HML Pranchão.*10 8 -2/ })).toBeVisible();
 });
+
+test('histórico apresenta cautelas, devoluções, manutenção e auditoria para administrador', async ({ page }) => {
+  await page.route(base + '/rest/v1/rpc/consultar_operacao_equipagem', route => route.fulfill({
+    json: {
+      cautelas: [{ id: 'cautela-teste', finalidade: 'Ensaio HML', situacao: 'parcial', pendente: 2, perdido: 0 }],
+      devolucoes: [{ cautela_id: 'cautela-teste', aptos: 1, alterados: 1 }],
+      manutencao: [{ codigo: 'HML', nome: 'Material', descricao: 'Aguardando inspeção', estado: 'avaliacao' }],
+      bloqueios: [],
+    },
+  }));
+  await page.route(base + '/rest/v1/rpc/consultar_auditoria_equipagem', route => route.fulfill({
+    json: [{ ator: 'operador-hml', tabela: 'conferencias', acao: 'INSERT' }],
+  }));
+  await simularSessao(page, 'administrador');
+  await page.getByRole('link', { name: 'Histórico operacional' }).click();
+  await expect(page.getByRole('row', { name: /Ensaio HML.*parcial/ })).toBeVisible();
+  await expect(page.getByRole('row', { name: /cautela-teste.*1 1/ })).toBeVisible();
+  await expect(page.getByText('Aguardando inspeção')).toBeVisible();
+  await expect(page.getByRole('row', { name: /operador-hml conferencias INSERT/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Imprimir ou salvar relatório em PDF' })).toBeVisible();
+});
+
+test('operador registra recuperação e atualiza a ocorrência de manutenção', async ({ page }) => {
+  const ocorrencia = { id: 'ocorrencia-hml', codigo: 'HML', nome: 'Material', descricao: 'Ensaio', estado: 'avaliacao', pendente: 1, recuperado: 0 };
+  await page.route(base + '/rest/v1/rpc/consultar_operacao_equipagem', route => route.fulfill({
+    json: { cautelas: [], devolucoes: [], manutencao: [ocorrencia], bloqueios: [] },
+  }));
+  await page.route(base + '/rest/v1/rpc/registrar_resultado_manutencao', async route => {
+    expect(route.request().postDataJSON()).toMatchObject({
+      p_equipagem: equipagem.id, p_ocorrencia: ocorrencia.id, p_quantidade: 1,
+      p_resultado: 'recuperado', p_observacao: 'Reparo HML',
+    });
+    Object.assign(ocorrencia, { estado: 'recuperado', pendente: 0, recuperado: 1 });
+    await route.fulfill({ json: 'resultado-hml' });
+  });
+  await simularSessao(page, 'operador');
+  await page.getByRole('link', { name: 'Histórico operacional' }).click();
+  await page.getByLabel('Quantidade', { exact: true }).fill('1');
+  await page.getByLabel('Observação').fill('Reparo HML');
+  await page.getByRole('button', { name: 'Registrar resultado' }).click();
+  await expect(page.getByText('Resultado de manutenção registrado.')).toBeVisible();
+  await expect(page.getByRole('row', { name: /Ensaio recuperado 0 1/ })).toBeVisible();
+});

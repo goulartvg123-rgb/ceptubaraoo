@@ -18,8 +18,9 @@ async function carregarConta() {
     document.getElementById('menu-solicitacoes').hidden = !equipagens.length;
     document.getElementById('menu-administracao').hidden =
       !geral && !equipagens.some(equipagem => equipagem.papel === 'administrador');
-    document.getElementById('menu-materiais').hidden =
-      !geral && !equipagens.some(equipagem => ['administrador', 'operador'].includes(equipagem.papel));
+    const operacaoAutorizada = geral || equipagens.some(e => ['administrador', 'operador'].includes(e.papel));
+    document.getElementById('menu-materiais').hidden = !operacaoAutorizada;
+    document.getElementById('menu-operacao').hidden = !operacaoAutorizada;
   } catch (error) {
     if (!document.documentElement.classList.contains('sessao-confirmada') || error.status === 401) {
       location.replace('./entrada.html');

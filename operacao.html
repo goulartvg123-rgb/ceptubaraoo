@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Histórico operacional · CEP Tubarão</title><link rel="stylesheet" href="./conta.css">
+<script src="./sessao.js" defer></script><script src="./operacao.js" defer></script>
+</head>
+<body><main>
+<a href="./index.html">Página principal</a>
+<h1>Histórico operacional</h1>
+<p id="status" role="status">Consultando seu acesso…</p>
+<section id="selecao" hidden>
+<label>Equipagem <select id="equipagem"></select></label>
+<p>Até 100 registros por seção.</p>
+<button id="imprimir" type="button" hidden>Imprimir ou salvar relatório em PDF</button>
+</section>
+<section id="gestao-manutencao" hidden>
+<h2>Atualizar ocorrência de manutenção</h2>
+<label>Ocorrência <select id="ocorrencia"></select></label>
+<button id="avancar" type="button" hidden></button>
+<form id="resultado-manutencao" hidden>
+<label>Resultado <select id="tipo-resultado">
+<option value="recuperado">Recuperado</option><option value="inservivel">Inservível</option>
+</select></label>
+<label>Quantidade <input id="quantidade-resultado" type="number" min="1" step="1" required></label>
+<label>Observação <textarea id="observacao-resultado" rows="2" maxlength="1000" required></textarea></label>
+<button type="submit">Registrar resultado</button>
+</form>
+<p id="mensagem-manutencao" role="status"></p>
+</section>
+<div id="historico" hidden></div>
+<p><a href="./entrada.html">Página de entrada</a></p>
+</main></body></html>
