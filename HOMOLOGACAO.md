@@ -32,3 +32,12 @@ Implementar em branch → testar SQL e permissões → testar navegação autent
 - Configurar perfis fictícios e cenários identificáveis, sem comprometer dados reais.
 - Integrar menu, fluxo de login e aprovação de operadores.
 - Executar testes automatizados disponíveis e documentar limitações dos testes em navegador.
+
+## Diretriz de execução integrada (05/12/2026)
+- Prioridade: entregar funcionalidades de ponta a ponta; automação é instrumento de qualidade, não produto independente.
+- Próximo bloco único: entrada -> página principal -> menu por permissão -> administração -> solicitação/aprovação de operadores.
+- Trabalhar em ciclos de código + teste + diagnóstico + correção sem solicitar validação humana a cada ajuste técnico.
+- Testes automáticos básicos não comprovam login real ou autorização; criar cenários autenticados sem credenciais pessoais e não afirmar homologação antes de executar.
+- Preservar calculadora Bailey, registros legítimos e conta real de administrador.
+- Reportar em cada entrega: arquivos/commits alterados, cenários executados e resultados, erros restantes, próxima entrega.
+- Quando um bloqueio impedir testes, continuar partes independentes do desenvolvimento e registrar a causa específica.
