@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Material-carga e conferências · CEP Tubarão</title><link rel="stylesheet" href="./conta.css">
+<script src="./sessao.js" defer></script><script src="./materiais.js" defer></script>
+</head>
+<body><main>
+<a href="./index.html">Página principal</a>
+<h1>Material-carga e conferências</h1>
+<p id="status" role="status">Consultando seu acesso…</p>
+<section id="selecao" hidden><label>Equipagem <select id="equipagem"></select></label></section>
+<section id="saldos" hidden>
+<h2>Saldos de materiais ativos</h2>
+<div class="table-scroll"><table>
+<thead><tr><th>Código</th><th>Material</th><th>Modelo</th><th>Carga oficial</th><th>Inventário físico</th><th>Apto livre</th></tr></thead>
+<tbody id="materiais"></tbody>
+</table></div>
+<form id="form-conferencia" hidden>
+<h2>Registrar conferência física</h2>
+<p>Informe as contagens dos itens conferidos. A conferência registra as divergências em relação à carga oficial.</p>
+<label>Tipo de conferência <select id="tipo-conferencia"><option value="parcial">Parcial</option><option value="total">Total</option></select></label>
+<div id="contagens"></div>
+<button type="submit">Registrar conferência</button>
+</form>
+<p id="resultado-conferencia" role="status"></p>
+<h2>Conferências recentes</h2>
+<label id="escolher-conferencia" hidden>Conferência para detalhar <select id="conferencia"></select></label>
+<div class="table-scroll"><table>
+<thead><tr><th>Tipo</th><th>Estado</th><th>Abertura</th><th>Encerramento</th></tr></thead>
+<tbody id="conferencias"></tbody>
+</table></div>
+<div id="detalhe-conferencia" hidden>
+<h3>Materiais conferidos</h3>
+<p id="status-detalhe" role="status"></p>
+<div class="table-scroll"><table>
+<thead><tr><th>Código</th><th>Material</th><th>Modelo</th><th>Esperada</th><th>Contada</th><th>Divergência</th></tr></thead>
+<tbody id="itens-conferencia"></tbody>
+</table></div>
+</div>
+</section>
+<p><a href="./entrada.html">Página de entrada</a></p>
+</main></body></html>

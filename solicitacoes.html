@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Solicitações de acesso · CEP Tubarão</title><link rel="stylesheet" href="./conta.css">
+<script src="./sessao.js" defer></script><script src="./solicitacoes.js" defer></script>
+</head>
+<body><main>
+<a href="./index.html">Página principal</a>
+<h1>Solicitações de acesso</h1>
+<p id="status" role="status">Consultando suas solicitações…</p>
+<section id="conteudo" hidden>
+<form id="solicitar">
+<h2>Solicitar acesso como operador</h2>
+<label>Equipagem <select id="equipagem" required></select></label>
+<label>Justificativa <textarea id="justificativa" rows="3" maxlength="500" required></textarea></label>
+<button type="submit">Enviar solicitação</button>
+</form>
+<h2>Minhas solicitações</h2>
+<ul id="historico"></ul>
+</section>
+<p><a href="./entrada.html">Página de entrada</a></p>
+</main></body></html>

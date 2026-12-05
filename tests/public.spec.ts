@@ -1,13 +1,17 @@
 import { test, expect } from '@playwright/test';
 
-test('página de entrada carrega sem erro HTTP', async ({ page }) => {
-  const response = await page.goto('/entrada.html');
-  expect(response?.status()).toBeLessThan(400);
-  await expect(page.locator('body')).not.toBeEmpty();
+test('visitante chega à área pública e encontra o caminho de volta', async ({ page }) => {
+  await page.goto('./');
+  await expect(page).toHaveURL(/entrada\.html$/);
+  await page.getByRole('link', { name: 'Entrar como visitante' }).click();
+  await expect(page.getByRole('heading', { name: 'Área pública · Visitante' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Administração' })).toHaveCount(0);
+  await page.getByRole('link', { name: 'Entrar na conta' }).click();
+  await expect(page).toHaveURL(/entrada\.html$/);
 });
 
-test('visitante não encontra página indisponível', async ({ page }) => {
-  const response = await page.goto('/');
-  expect(response?.status()).toBeLessThan(400);
-  await expect(page.locator('body')).not.toBeEmpty();
+test('painel acessado diretamente exige sessão', async ({ page }) => {
+  await page.goto('./administracao.html');
+  await expect(page.getByText('Sessão encerrada. Entre novamente.')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Administrador Geral' })).toBeHidden();
 });

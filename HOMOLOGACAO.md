@@ -41,3 +41,41 @@ Implementar em branch → testar SQL e permissões → testar navegação autent
 - Preservar calculadora Bailey, registros legítimos e conta real de administrador.
 - Reportar em cada entrega: arquivos/commits alterados, cenários executados e resultados, erros restantes, próxima entrega.
 - Quando um bloqueio impedir testes, continuar partes independentes do desenvolvimento e registrar a causa específica.
+
+## Entrega integrada de 05/12/2026
+
+| Fluxo | Estado |
+| --- | --- |
+| Entrada pública, visitante, login e saída | Integrados com Supabase Auth. O login abre o painel principal. |
+| Administração Geral e por equipagem | Menu autorizado pelo servidor. O Administrador Geral consulta usuários e designa administradores. O administrador da equipagem lista e decide os pedidos da sua equipagem. |
+| Operadores | Solicitação e histórico individual. A aprovação concede acesso à equipagem. Solicitação pendente repetida retorna o mesmo pedido. |
+| Material-carga e conferência física | Consulta ao saldo oficial, físico e apto. Registro parcial ou total, contagem e histórico de divergências. O registro da conferência não lança movimentação nem retifica a carga oficial. |
+| Auditoria | Os gatilhos existentes registram perfis, permissões, decisões, conferências e itens. |
+| Bailey | Motor v12 e planilha preservados. O painel de homologação mostra o legado Bailey a quem tem permissão Bailey ou é Administrador Geral. |
+| Cautelas, devoluções, manutenção, disponibilidade, capacidade, histórico e relatórios | Tabelas e rotinas existentes no banco e módulos locais no protótipo. A integração operacional de ponta a ponta ainda está pendente. |
+
+O repositório e o pacote estático legado são públicos. O menu esconde o protótipo Bailey para contas sem permissão, mas os arquivos e as constantes embarcadas permanecem acessíveis pela URL ou pelo código-fonte. Antes de publicar uma versão operacional, separar os arquivos e dados internos do conteúdo público e servi-los após autorização. As consultas e as gravações novas do Supabase já aplicam escopo no servidor.
+
+### Verificação
+
+- `npm ci`, `npx playwright install chromium` e `npm run test:e2e`. A suíte inicia o servidor da própria branch localmente. Para usar Chromium instalado, defina `CEP_CHROMIUM`; em ambiente com proxy e CA corporativa, configure a CA no Node sem desabilitar a validação TLS.
+- Nove cenários Playwright passaram. A suíte simula respostas para testar as transições do navegador e verifica contra a Data API real a recusa de consulta anônima.
+- Duas verificações no Chromium com Supabase real passaram. A primeira cobriu login, solicitação, aprovação, leitura após concessão, bloqueio HTTP 403 em outra equipagem e logout. A segunda registrou contagem parcial e consultou a divergência real de 10 esperado e 8 contado.
+- O SQL transacional em `supabase/tests/fluxo_integrado_acesso.sql` passou no banco de homologação. Verificou recusa, escopo de decisão e de leitura, auditoria, rejeição de conferência total incompleta, rejeição de item de outra equipagem, reenvio idempotente e preservação da carga oficial.
+- Migrações `20261205211726` e `20261205212314` aplicadas no Supabase de desenvolvimento.
+
+### Dados fictícios e limpeza seletiva
+
+- O teste SQL usa e-mails `cep-hml-…@example.invalid` e registros marcados `HML`, criados dentro de uma transação encerrada com `rollback`.
+- O ensaio autenticado no navegador gravou duas contas, duas equipagens, dois perfis e permissões, uma solicitação, um material, uma carga, uma conferência e um item de conferência. O arquivo `supabase/tests/limpar_hml_navegador_20261205.sql` identifica o lote por chaves e valida os marcadores antes de remover registros.
+- Rode primeiro o arquivo de limpeza com `rollback`. Confira o inventário, os totais residuais e o gatilho ativo. Para efetivar a limpeza, execute a mesma transação com `commit` como responsável pelo banco. O script preserva a trilha de auditoria e encerra a transação inteira se houver vínculos inesperados. Use janela de manutenção para o bloqueio temporário da tabela de carga.
+- Para novos ensaios, anote IDs e relacionamentos antes de criar dependências. Limpe nessa ordem os itens, seus documentos, os vínculos de permissão, os perfis e as contas fictícias. Nunca exclua por prefixo isolado.
+
+### Roteiro para homologação geral
+
+1. Abra `entrada.html` a partir da branch `homologacao-integrada`. Entre como visitante e confirme a navegação pública. Abra diretamente as páginas de administração e materiais em janela sem sessão e confirme a exigência de login.
+2. Entre como Administrador Geral, confira a lista existente e designe uma conta de ensaio como administradora de uma equipagem fictícia. Confirme que o login abre a página principal e que a gestão aparece no menu.
+3. Use outra conta de ensaio para solicitar operação em duas equipagens fictícias. Aprove um pedido e recuse o outro como os respectivos administradores. Confirme o histórico do solicitante, a ausência de decisão fora do escopo e a trilha de auditoria.
+4. Entre como operador aprovado, confira os saldos, registre uma conferência parcial com divergência e tente finalizar uma conferência total com um item ausente. Valide os itens e os saldos antes e depois. Repita a consulta como conta sem acesso.
+5. Com acesso Bailey, execute um cenário já conhecido no motor v12 e compare montagem e classe com a planilha. Teste sessão expirada e encerramento de sessão.
+6. Antes do aceite final, conclua os fluxos operacionais pendentes, valide documentos e relatórios com casos do responsável, execute a limpeza seletiva e revise a exposição de ativos legados antes de publicar.
