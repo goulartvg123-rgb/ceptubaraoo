@@ -113,7 +113,13 @@ document.getElementById('comparar-bailey').addEventListener('click', async event
     const contexto = document.createElement('p');
     contexto.textContent = [selecao.model, selecao.config, selecao.span + ' pés', 'Classe desejada ' + selecao.desired].join(' · ');
     comparacao.replaceChildren(titulo, contexto);
-    for (const [nome, resultado] of [['Capacidade de Referência', referencia], ['Capacidade Operacional Imediata', imediata]]) {
+    const usaSaldoPresumido = materiais.some(m => m.saldo_inicial_presumido);
+    if (usaSaldoPresumido) {
+      const aviso = document.createElement('p');
+      aviso.textContent = 'Estimativa provisória: o saldo operacional inclui material de origem presumida.';
+      comparacao.append(aviso);
+    }
+    for (const [nome, resultado] of [['Capacidade de Referência', referencia], ['Capacidade Operacional Imediata' + (usaSaldoPresumido ? ' · estimativa' : ''), imediata]]) {
       const rotulo = document.createElement('h3');
       rotulo.textContent = nome;
       const resumo = document.createElement('p');

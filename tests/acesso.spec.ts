@@ -286,7 +286,7 @@ test('administrador cadastra material com carga oficial e saldo apto conferido n
   await page.getByLabel('Nome do material').fill('Material fictício');
   await page.getByLabel('Carga oficial inicial').fill('10');
   await page.getByLabel('Quantidade apta conferida').fill('7');
-  await page.getByLabel('Documento de origem').fill('HML-01');
+  await page.getByLabel('Documento de origem', { exact: true }).fill('HML-01');
   await page.getByLabel('Justificativa de cadastro').fill('HML documento fictício');
   await page.getByRole('button', { name: 'Cadastrar material' }).click();
   await expect(page.getByText('Material cadastrado.', { exact: true })).toBeVisible();
@@ -427,4 +427,29 @@ test('Administrador Geral tem consulta filtrada à auditoria', async ({ page }) 
   await page.getByText('Auditoria geral', { exact: true }).click();
   await page.getByRole('combobox', { name: 'Tipo de registro' }).selectOption('perdas_material');
   await expect(page.getByRole('row', { name: /perdas_material INSERT Sistema/ })).toBeVisible();
+});
+
+test('lote documental aparece como presumido e pendente de conferência', async ({ page }) => {
+  const materiais: object[] = [];
+  await page.route(base + '/rest/v1/rpc/consultar_material_carga', route => route.fulfill({
+    json: { materiais, conferencias: [] },
+  }));
+  await page.route(base + '/rest/v1/rpc/lancar_carga_presumida', async route => {
+    const { p_documento, p_itens } = route.request().postDataJSON();
+    expect(p_documento).toBe('HML carga 2026');
+    expect(p_itens).toEqual([{ codigo: 'HML-1', nome: 'Componente', carga: 10 }]);
+    materiais.push({ ...p_itens[0], id: 'hml', fisico: 10, apto: 10, saldo_inicial_presumido: true });
+    await route.fulfill({ json: 1 });
+  });
+  await simularSessao(page, 'administrador');
+  await page.getByRole('link', { name: 'Material-carga e conferências' }).click();
+  await page.getByText('Lançar carga documental como saldo presumido', { exact: true }).click();
+  await page.getByLabel('Documento de origem do lote').fill('HML carga 2026');
+  await page.getByLabel('Arquivo JSON da equipagem').setInputFiles({
+    name: 'hml.json', mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify([{ codigo: 'HML-1', nome: 'Componente', carga: 10 }])),
+  });
+  await expect(page.getByText(/1 item na prévia/)).toBeVisible();
+  await page.getByRole('button', { name: 'Lançar lote presumido' }).click();
+  await expect(page.getByText(/Componente · Apto presumido · conferência pendente/)).toBeVisible();
 });

@@ -143,3 +143,11 @@ A migração `20261206122747` permite consultar as perdas no documento da cautel
 ## Missão 03 · Homologação técnica
 
 O [relatório da Missão 03](docs/HOMOLOGACAO-MISSAO03.md) reúne a matriz de permissões, classificações, resultados do ciclo de material, capturas, impressão provisória, diagnóstico de segurança e roteiro de implantação. O servidor privado requer uma sessão Bailey ainda ativa. O acervo aceita anexo privado PDF, JPEG ou PNG por registro. A prévia de inventário aceita o catálogo atual como segundo arquivo e produz um hash de lote sem gravação. A planilha e o motor original permanecem no acervo privado.
+
+## Carga documental com aptidão presumida
+
+Em **Material-carga e conferências**, a administração escolhe a equipagem, abre **Lançar carga documental como saldo presumido** e informa o documento e um arquivo JSON privado. A lista contém objetos com `codigo`, `nome`, `carga` inteira e `modelo` opcional. Um arquivo representa uma única equipagem. A prévia mostra a quantidade de itens e o lançamento usa transação única. Reenviar o mesmo lote pela mesma conta reaproveita o cadastro. Códigos existentes de outra origem provocam recusa sem sobrescrever o inventário.
+
+A carga documental é gravada como carga oficial. O mesmo quantitativo entra no saldo operacional como apto presumido, com movimentação identificada e conferência pendente. Operadores podem registrar ocorrências, devoluções e conferências conforme seu escopo. Uma ocorrência retira unidades do saldo apto assim que registrada. A conferência física registra a quantidade e as divergências. A origem presumida continua indicada, pois a conferência de quantidade não atesta a condição de uso. O Bailey identifica o comparativo que usa saldo de origem presumida como estimativa.
+
+A planilha privada disponível contém a aba `Carga_NOV26` do motor Bailey. Nenhuma linha foi importada a partir dela sem confirmação de que é o documento-base autorizado. Não colocar os arquivos do inventário no GitHub.

@@ -12,6 +12,7 @@
 <section id="selecao" hidden><label>Equipagem <select id="equipagem"></select></label></section>
 <section id="saldos" hidden>
 <h2>Saldos de materiais ativos</h2>
+<p id="aviso-presumido" hidden>Itens com saldo de origem presumida entram no uso do sistema pela carga documental. As quantidades exibidas incluem esse saldo e as alterações registradas. A conferência de quantidade não valida a condição de uso.</p>
 <p class="orientacao-tabela">Em telas estreitas, deslize ou use as setas para ver todas as condições.</p>
 <div class="table-scroll" tabindex="0" role="region" aria-label="Saldos de materiais por condição"><table>
 <thead><tr><th>Código</th><th>Material</th><th>Modelo</th><th>Carga oficial</th><th>Inventário físico</th><th>Apto livre</th><th>Cautelado</th><th>Em avaliação</th><th>Em manutenção</th><th>Inservível</th><th>Perdido</th></tr></thead>
@@ -30,6 +31,15 @@
 <label>Documento de origem <input name="p_documento" required maxlength="200"></label>
 <label>Justificativa de cadastro <textarea name="p_justificativa" required maxlength="1000" rows="2"></textarea></label>
 <button type="submit">Cadastrar material</button>
+</form>
+</details>
+<details><summary>Lançar carga documental como saldo presumido</summary>
+<form id="carga-presumida">
+<p>Importe o JSON da equipagem selecionada. Cada item deve ter código, nome, carga inteira e, quando aplicável, modelo. A carga inicial entra como apta presumida, com conferência pendente.</p>
+<label>Documento de origem do lote <input name="documento" maxlength="200" required></label>
+<label>Arquivo JSON da equipagem <input name="arquivo" type="file" accept=".json,application/json" required></label>
+<p id="previa-presumida" role="status"></p>
+<button type="submit" disabled>Lançar lote presumido</button>
 </form>
 </details>
 <details id="sessao-lancamento"><summary>Lançar alteração documentada</summary>

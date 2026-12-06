@@ -91,7 +91,10 @@ async function consultar() {
   statusMateriais.textContent = 'Consultando saldos e conferências…';
   try {
     const { materiais, conferencias, condicoes = {} } = await CEP.rpc('consultar_material_carga', { p_equipagem: seletor.value });
-    preencher('materiais', materiais.map(m => [m.codigo, m.nome, m.modelo, m.carga, m.fisico, m.apto,
+    el('aviso-presumido').hidden = !materiais.some(m => m.saldo_inicial_presumido);
+    preencher('materiais', materiais.map(m => [m.codigo, m.saldo_inicial_presumido
+      ? m.nome + (m.ultima_conferencia ? ' · Origem presumida · conferência registrada' : ' · Apto presumido · conferência pendente')
+      : m.nome, m.modelo, m.carga, m.fisico, m.apto,
       ...estadosSaldo.map(estado => condicoes[m.id]?.[estado] ?? 0)]), 11, 'Nenhum material ativo.');
     preencher('conferencias', conferencias.map(c => [c.tipo, c.estado, data(c.criado_em), data(c.finalizado_em)]), 4, 'Nenhuma conferência registrada.');
     carregarContagens(materiais);
@@ -177,3 +180,61 @@ CEP.rpc('contexto_equipagens').then(({ geral, equipagens }) => {
   el('selecao').hidden = false;
   return consultar();
 }).catch(error => { statusMateriais.textContent = error.message; });
+
+const formPresumido = el('carga-presumida');
+const arquivoPresumido = formPresumido.elements.arquivo;
+const botaoPresumido = formPresumido.querySelector('button');
+const previaPresumida = el('previa-presumida');
+let lotePresumido;
+let leituraPresumida = 0;
+function limparPreviaPresumida() {
+  leituraPresumida++;
+  lotePresumido = null;
+  previaPresumida.textContent = '';
+  botaoPresumido.disabled = true;
+}
+seletor.addEventListener('change', () => {
+  formPresumido.reset();
+  limparPreviaPresumida();
+});
+arquivoPresumido.addEventListener('change', async () => {
+  limparPreviaPresumida();
+  const leitura = leituraPresumida;
+  const arquivo = arquivoPresumido.files[0];
+  if (!arquivo) return;
+  try {
+    if (arquivo.size > 1000000) throw new Error('Use um arquivo JSON de até 1 MB.');
+    const dados = JSON.parse(await arquivo.text());
+    if (!Array.isArray(dados) || !dados.length || dados.length > 1000 || dados.some(r =>
+      typeof r?.codigo !== 'string' || !r.codigo.trim() || typeof r.nome !== 'string' || !r.nome.trim()
+      || !Number.isSafeInteger(r.carga) || r.carga < 0 || r.carga > 2147483647
+      || (r.modelo != null && typeof r.modelo !== 'string'))) {
+      throw new Error('Confira os códigos, nomes, modelos e quantidades da lista.');
+    }
+    if (leitura !== leituraPresumida) return;
+    lotePresumido = dados.map(({ codigo, nome, modelo, carga }) => ({ codigo, nome, modelo, carga }));
+    previaPresumida.textContent = lotePresumido.length + (lotePresumido.length === 1 ? ' item' : ' itens') + ' na prévia. Revise a equipagem e o documento.';
+    botaoPresumido.disabled = false;
+  } catch (erro) {
+    if (leitura === leituraPresumida) previaPresumida.textContent = erro.message;
+  }
+});
+formPresumido.addEventListener('submit', async event => {
+  event.preventDefault();
+  if (!lotePresumido) return;
+  botaoPresumido.disabled = seletor.disabled = arquivoPresumido.disabled = true;
+  try {
+    const quantidade = await CEP.rpc('lancar_carga_presumida', {
+      p_equipagem: seletor.value, p_documento: formPresumido.elements.documento.value, p_itens: lotePresumido,
+    });
+    formPresumido.reset();
+    limparPreviaPresumida();
+    el('resultado-carga').textContent = quantidade + ' materiais lançados com saldo presumido.';
+    await consultar();
+  } catch (erro) {
+    previaPresumida.textContent = erro.message;
+  } finally {
+    botaoPresumido.disabled = !lotePresumido;
+    seletor.disabled = arquivoPresumido.disabled = false;
+  }
+});
