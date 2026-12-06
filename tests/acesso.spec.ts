@@ -1,3 +1,5 @@
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { test, expect, request as http, type Page } from '@playwright/test';
 
 const base = 'https://motfcjpncjqrkdwvxihw.supabase.co';
@@ -85,16 +87,35 @@ test('sessão expirada é removida quando o servidor recusa a renovação', asyn
   expect(await page.evaluate(() => sessionStorage.getItem('cep_supabase_session'))).toBeNull();
 });
 
-test('operador consulta saldos e abre a calculadora Bailey existente', async ({ page }) => {
+test('operador consulta saldos e carrega Bailey pela rota protegida', async ({ page }) => {
   await page.route(base + '/rest/v1/rpc/consultar_material_carga', route => route.fulfill({
-    json: { materiais: [{ codigo: 'HML', nome: 'Material de teste', carga: 20, fisico: 18, apto: 15 }], conferencias: [] },
+    json: { materiais: [{ codigo: 'HML', nome: 'Material de teste', modelo: 'M2', carga: 20, fisico: 18, apto: 15 }], conferencias: [] },
   }));
   await simularSessao(page, 'operador');
   await page.getByRole('link', { name: 'Material-carga e conferências' }).click();
   await expect(page.getByRole('row', { name: /HML Material de teste.*20 18 15/ })).toBeVisible();
   await page.getByRole('link', { name: 'Página principal' }).click();
-  await page.getByRole('button', { name: 'Capacidade Operacional' }).first().click();
-  await expect(page.locator('#v12-result')).not.toBeEmpty();
+  const privados = process.env.CEP_PRIVATE_DIR;
+  await page.route('**/privado/bailey', async route => {
+    expect(route.request().headers().authorization).toBe('Bearer token-ficticio');
+    const body = privados ? await readFile(join(privados, 'bailey.html'), 'utf8') : '<h1>Calculadora de teste</h1>';
+    await route.fulfill({ contentType: 'text/html', body });
+  });
+  await page.getByRole('button', { name: 'Capacidade Operacional Bailey' }).click();
+  const frame = page.frameLocator('#motor-bailey');
+  if (privados) {
+    await frame.getByRole('button', { name: 'Capacidade Operacional' }).first().click();
+    await expect(frame.locator('#v12-result')).not.toBeEmpty();
+    await frame.locator('#m-model').selectOption('M2');
+    await page.route('**/privado/mapa-bailey', route => route.fulfill({
+      json: [{ codigo: 'HML', linha: 9, modelo: 'M2' }],
+    }));
+    await page.getByRole('button', { name: 'Comparar capacidades com saldo Supabase' }).click();
+    await expect(page.getByRole('heading', { name: 'Capacidade de Referência', exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Capacidade Operacional Imediata', exact: true })).toBeVisible();
+  } else {
+    await expect(frame.getByRole('heading', { name: 'Calculadora de teste' })).toBeVisible();
+  }
 });
 
 test('Data API de homologação recusa consulta de materiais sem autenticação', async () => {
@@ -131,7 +152,7 @@ test('operador registra a contagem física parcial e consulta a divergência', a
   }));
   await simularSessao(page, 'operador');
   await page.getByRole('link', { name: 'Material-carga e conferências' }).click();
-  await page.getByLabel('HML · Pranchão').fill('8');
+  await page.getByRole('spinbutton', { name: 'HML · Pranchão', exact: true }).fill('8');
   await page.getByRole('button', { name: 'Registrar conferência' }).click();
   await expect(page.getByText('Conferência registrada.', { exact: true })).toBeVisible();
   await page.getByLabel('Conferência para detalhar').selectOption({ index: 1 });
@@ -219,4 +240,93 @@ test('administrador emite cautela e registra devolução parcial de item alterad
   await page.getByLabel('Observação').fill('Avaria HML');
   await page.getByRole('button', { name: 'Registrar devolução' }).click();
   await expect(page.getByText('Devolução registrada.')).toBeVisible();
+});
+
+test('administrador cadastra material com carga oficial e saldo apto conferido no celular', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const materiais: object[] = [];
+  await page.route(base + '/rest/v1/rpc/consultar_material_carga', route => route.fulfill({
+    json: { materiais, conferencias: [], condicoes: { 'm-1': { cautelado: 1 } } },
+  }));
+  await page.route(base + '/rest/v1/rpc/cadastrar_material', async route => {
+    expect(route.request().postDataJSON()).toMatchObject({
+      p_equipagem: equipagem.id, p_codigo: 'HML', p_carga: 10, p_aptos: 7, p_documento: 'HML-01',
+    });
+    materiais.push({ id: 'm-1', codigo: 'HML', nome: 'Material fictício', carga: 10, fisico: 8, apto: 7 });
+    await route.fulfill({ json: 'm-1' });
+  });
+  await simularSessao(page, 'administrador');
+  await page.getByRole('link', { name: 'Material-carga e conferências' }).click();
+  await page.getByText('Cadastrar material', { exact: true }).first().click();
+  await page.getByLabel('Código', { exact: true }).fill('HML');
+  await page.getByLabel('Nome do material').fill('Material fictício');
+  await page.getByLabel('Carga oficial inicial').fill('10');
+  await page.getByLabel('Quantidade apta conferida').fill('7');
+  await page.getByLabel('Documento de origem').fill('HML-01');
+  await page.getByLabel('Justificativa de cadastro').fill('HML documento fictício');
+  await page.getByRole('button', { name: 'Cadastrar material' }).click();
+  await expect(page.getByText('Material cadastrado.', { exact: true })).toBeVisible();
+  await expect(page.getByRole('row', { name: /HML Material fictício.*10 8 7 1/ })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+});
+
+test('Administrador Geral cadastra e vincula militar', async ({ page }) => {
+  let registros: object[] = [];
+  await page.route(base + '/rest/v1/rpc/listar_usuarios_administracao', route => route.fulfill({
+    json: [{ usuario_id: 'conta-hml', nome: 'Conta de teste', ativo: true }],
+  }));
+  await page.route(base + '/rest/v1/rpc/listar_solicitacoes_administracao', route => route.fulfill({ json: [] }));
+  await page.route(base + '/rest/v1/rpc/listar_militares', route => route.fulfill({ json: registros }));
+  await page.route(base + '/rest/v1/rpc/salvar_militar', async route => {
+    const dados = route.request().postDataJSON();
+    expect(dados).toMatchObject({ p_graduacao: 'HML', p_nome_completo: 'Nome fictício', p_ativo: true });
+    registros = [{ id: dados.p_id, graduacao: 'HML', nome_completo: 'Nome fictício', nome_guerra: 'HML', ativo: true }];
+    await route.fulfill({ json: dados.p_id });
+  });
+  await page.route(base + '/rest/v1/rpc/vincular_militar', async route => {
+    expect(route.request().postDataJSON()).toMatchObject({ p_usuario: 'conta-hml' });
+    await route.fulfill({ status: 204 });
+  });
+  await simularSessao(page, 'visitante', true);
+  await page.getByRole('link', { name: 'Administração' }).click();
+  await page.getByText('Cadastro de militares', { exact: true }).click();
+  await page.getByLabel('Graduação').fill('HML');
+  await page.getByLabel('Nome completo').fill('Nome fictício');
+  await page.getByLabel('Nome de guerra').fill('HML');
+  await page.getByRole('button', { name: 'Salvar militar' }).click();
+  await expect(page.getByText('Cadastro salvo.')).toBeVisible();
+  await page.getByLabel('Conta para vincular').selectOption('conta-hml');
+  await page.getByRole('button', { name: 'Vincular militar à conta' }).click();
+  await expect(page.getByText('Conta vinculada.')).toBeVisible();
+});
+
+test('calendário mensal destaca meta e saldo por componente', async ({ page }) => {
+  const ano = new Date().getFullYear();
+  await page.route(base + '/rest/v1/rpc/consultar_preventiva', route => route.fulfill({
+    json: {
+      administracao: false, materiais: [{ id: 'm', codigo: 'HML', nome: 'Peça' }],
+      agenda: [{ data: ano + '-04-20', codigo: 'HML', nome: 'Peça', periodicidade: 'T', procedimento: 'Manual de ensaio' }],
+      bloqueios: [], execucoes: [], metas: [{ mes: ano + '-04-01', codigo: 'HML', nome: 'Peça', meta: 5, realizado: 2, cumprido: 2, saldo: 3 }],
+    },
+  }));
+  await simularSessao(page, 'operador');
+  await page.getByRole('link', { name: 'Manutenção', exact: true }).click();
+  await page.getByRole('combobox', { name: 'Mês', exact: true }).selectOption('04');
+  await expect(page.getByRole('row', { name: /Peça Trimestral Manual de ensaio/ })).toBeVisible();
+  await expect(page.getByRole('row', { name: /Peça 5 2 2 3/ })).toBeVisible();
+  await page.getByRole('combobox', { name: 'Mês', exact: true }).selectOption('05');
+  await expect(page.getByText('Manual de ensaio')).toBeHidden();
+});
+
+test('acervo diferencia conhecimento prático e gera QR sem incluir o conteúdo', async ({ page }) => {
+  const id = '00000000-0000-4000-8000-000000000001';
+  await page.route(base + '/rest/v1/rpc/consultar_acervo', route => route.fulfill({
+    json: [{ id, titulo: 'HML acervo', tipo: 'conhecimento_pratico', referencia: 'Referência interna de teste' }],
+  }));
+  await simularSessao(page, 'operador');
+  await page.getByRole('link', { name: 'Acervo e missões' }).click();
+  await expect(page.locator('#registros').getByText('Conhecimento prático', { exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Link do registro' })).toHaveAttribute('href', new RegExp('registro=' + id + '$'));
+  await page.getByRole('button', { name: 'Mostrar QR Code' }).click();
+  await expect(page.getByRole('img', { name: /QR Code/ })).toHaveAttribute('src', /^data:image\/gif;base64,/);
 });

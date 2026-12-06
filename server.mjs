@@ -1,0 +1,75 @@
+import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = fileURLToPath(new URL('.', import.meta.url));
+const supabase = 'https://motfcjpncjqrkdwvxihw.supabase.co';
+const apikey = 'sb_publishable_mgfOXdvaWZVx8eEEXGlHVg_tr0PG3dl';
+const publicFiles = new Set([
+  'index.html', 'entrada.html', 'visitante.html', 'acesso.html', 'administracao.html',
+  'materiais.html', 'cautelas.html', 'operacao.html', 'solicitacoes.html',
+  'conta.css', 'sessao.js', 'menu-conta.js', 'administracao.js', 'materiais.js',
+  'cautelas.js', 'operacao.js', 'solicitacoes.js', 'bailey-integracao.js', 'preventiva.html', 'preventiva.js', 'acervo.html', 'acervo.js', 'qrcode.js',
+]);
+const privateFiles = {
+  '/privado/mapa-bailey': ['mapa-bailey.json', 'application/json'],
+  '/privado/bailey': ['bailey.html', 'text/html; charset=utf-8'],
+  '/privado/planilha-bailey': ['bailey.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'],
+};
+
+async function autorizarBailey(authorization) {
+  const response = await fetch(supabase + '/rest/v1/rpc/contexto_equipagens', {
+    method: 'POST',
+    headers: { apikey, Authorization: authorization, 'Content-Type': 'application/json' },
+    body: '{}',
+    signal: AbortSignal.timeout(7000),
+  });
+  if ([401, 403].includes(response.status)) return response.status;
+  if (!response.ok) throw new Error('Falha ao consultar autorização');
+  const { geral, equipagens } = await response.json();
+  return geral || equipagens.some(e => e.codigo === 'bailey' && ['administrador', 'operador'].includes(e.papel))
+    ? 200 : 403;
+}
+
+export function servidor({ privateDir = process.env.CEP_PRIVATE_DIR, autorizar = autorizarBailey } = {}) {
+  return createServer(async (request, response) => {
+    response.setHeader('Cache-Control', 'no-store');
+    response.setHeader('X-Content-Type-Options', 'nosniff');
+    response.setHeader('Referrer-Policy', 'no-referrer');
+    const responder = (status, body = '') => {
+      response.statusCode = status;
+      response.end(request.method === 'HEAD' ? undefined : body);
+    };
+    if (!['GET', 'HEAD'].includes(request.method)) return responder(405);
+    const path = request.url.split('?')[0];
+    if (Object.hasOwn(privateFiles, path)) {
+      const authorization = request.headers.authorization;
+      if (!authorization || !/^Bearer [\w.-]+$/.test(authorization)) return responder(401);
+      try {
+        const status = await autorizar(authorization);
+        if (status !== 200) return responder(status);
+        if (!privateDir) return responder(503);
+        const [filename, contentType] = privateFiles[path];
+        const content = await readFile(join(privateDir, filename));
+        response.setHeader('Content-Type', contentType);
+        return responder(200, content);
+      } catch {
+        return responder(503);
+      }
+    }
+    const filename = path === '/' ? 'index.html' : path.slice(1);
+    if (!publicFiles.has(filename)) return responder(404);
+    const contentType = filename.endsWith('.js') ? 'text/javascript' : filename.endsWith('.css') ? 'text/css' : 'text/html';
+    response.setHeader('Content-Type', contentType + '; charset=utf-8');
+    try {
+      return responder(200, await readFile(join(root, filename === 'qrcode.js' ? 'node_modules/qrcode-generator/dist/qrcode.js' : filename)));
+    } catch {
+      return responder(404);
+    }
+  });
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  servidor().listen(Number(process.env.PORT || 4173), process.env.HOST || '127.0.0.1');
+}

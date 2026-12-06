@@ -6,6 +6,69 @@ const receberItem = devolver.elements.p_item;
 const statusCautelas = el('status');
 const resultado = el('resultado');
 let pendencias = [];
+let administradas = new Set();
+const perda = el('registrar-perda');
+const seletorCautela = el('cautela-documento');
+
+function opcaoCautela(cautela) {
+  const data = new Date(cautela.data).toLocaleDateString('pt-BR');
+  return new Option([cautela.pendente > 0 ? 'PENDENTE' : cautela.situacao, data, cautela.finalidade].join(' · '), cautela.id);
+}
+
+el('imprimir-cautela').addEventListener('click', () => {
+  document.body.classList.add('imprimir-cautela');
+  try {
+    window.print();
+  } finally {
+    document.body.classList.remove('imprimir-cautela');
+  }
+});
+
+el('consultar-cautela').addEventListener('click', async event => {
+  const botao = event.currentTarget;
+  const escopo = equipagem.value;
+  const id = seletorCautela.value;
+  botao.disabled = true;
+  try {
+    const documento = await CEP.rpc('documento_cautela', { p_equipagem: escopo, p_id: id });
+    if (equipagem.value !== escopo || seletorCautela.value !== id) return;
+    const conteudo = el('conteudo-cautela');
+    const identidade = chave => {
+      const pessoa = documento.participantes?.[chave];
+      return pessoa ? [pessoa.graduacao, pessoa.nome_completo, pessoa.funcao].filter(Boolean).join(' · ')
+        : 'Identificação histórica indisponível';
+    };
+    const linhas = [
+      'Equipagem · ' + equipagem.selectedOptions[0].textContent,
+      'Referência · ' + (documento.documento || documento.id),
+      'Data · ' + new Date(documento.data).toLocaleString('pt-BR'),
+      'Finalidade · ' + documento.finalidade,
+      'Situação · ' + documento.situacao,
+      'Recebedor · ' + identidade('recebedor'),
+      'Entregador · ' + identidade('entregador'),
+      'Autorizador · ' + identidade('autorizador'),
+    ];
+    conteudo.replaceChildren(...linhas.map(texto => {
+      const linha = document.createElement('p');
+      linha.textContent = texto;
+      return linha;
+    }));
+    const itens = document.createElement('ul');
+    for (const item of documento.itens) {
+      const linha = document.createElement('li');
+      linha.textContent = item.codigo + ' · ' + item.nome + ' · ' + item.quantidade + ' cautelado(s), ' +
+        item.devolvido + ' devolvido(s), ' + item.pendente + ' pendente(s), ' + item.perdido + ' perdido(s)';
+      itens.append(linha);
+    }
+    conteudo.append(itens);
+    el('documento-cautela').hidden = false;
+  } catch (error) {
+    resultado.textContent = error.message;
+  } finally {
+    botao.disabled = false;
+  }
+});
+seletorCautela.addEventListener('change', () => { el('documento-cautela').hidden = true; });
 
 function configurarItem() {
   const item = pendencias.find(p => p.id === receberItem.value);
@@ -20,10 +83,22 @@ async function carregar() {
   equipagem.disabled = true;
   el('emissao').hidden = true;
   el('retorno').hidden = true;
+  el('perdas').hidden = true;
+  el('lista-cautelas').hidden = true;
+  el('documento-cautela').hidden = true;
   statusCautelas.textContent = 'Consultando cautelas e materiais…';
   try {
     const dados = await CEP.rpc('preparar_cautelas', { p_equipagem: equipagem.value });
     pendencias = dados.pendencias;
+    const cautelas = dados.cautelas || [];
+    seletorCautela.replaceChildren(...cautelas.map(opcaoCautela));
+    el('sem-cautelas').hidden = cautelas.length > 0;
+    el('consultar-cautela').hidden = !cautelas.length;
+    el('selecao-documento').hidden = !cautelas.length;
+    el('lista-cautelas').hidden = false;
+    perda.elements.p_item.replaceChildren(...pendencias.map(p => new Option(
+      [p.codigo, p.nome, p.finalidade, p.pendente + ' pendente(s)'].join(' · '), p.id)));
+    el('perdas').hidden = !administradas.has(equipagem.value) || !pendencias.length;
     for (const campo of [emitir.elements.p_recebedor, emitir.elements.p_entregador]) {
       campo.replaceChildren(new Option('Selecione', ''), ...dados.militares.map(m => new Option(m.nome, m.id)));
     }
@@ -64,11 +139,12 @@ function vincular(form, rpc, preparar, mensagem) {
   equipagem.addEventListener('change', () => { id = undefined; form.reset(); });
   form.addEventListener('submit', async event => {
     event.preventDefault();
-    const dados = preparar(Object.fromEntries(new FormData(form)));
-    if (!dados) return;
+    const valores = Object.fromEntries(new FormData(form));
     const campos = [equipagem, ...form.elements];
     campos.forEach(campo => { campo.disabled = true; });
     try {
+      const dados = await preparar(valores);
+      if (!dados) return;
       id ??= crypto.randomUUID();
       await CEP.rpc(rpc, { p_id: id, p_equipagem: equipagem.value, ...dados });
       id = undefined;
@@ -97,10 +173,20 @@ vincular(devolver, 'registrar_devolucao_item', dados => (
   { ...dados, p_quantidade: Number(dados.p_quantidade) }
 ), 'Devolução registrada.');
 
+vincular(perda, 'registrar_perda_documentada', async dados => {
+  const arquivo = el('pdf-perda').files[0];
+  if (!arquivo || arquivo.size > 2097152) throw new Error('Selecione um PDF de até 2 MiB.');
+  const bytes = new Uint8Array(await arquivo.arrayBuffer());
+  let texto = '';
+  for (let i = 0; i < bytes.length; i += 8192) texto += String.fromCharCode(...bytes.subarray(i, i + 8192));
+  return { ...dados, p_quantidade: Number(dados.p_quantidade), p_pdf: btoa(texto) };
+}, 'Perda registrada.');
+
 receberItem.addEventListener('change', configurarItem);
 devolver.elements.p_condicao.addEventListener('change', atualizarCondicao);
 equipagem.addEventListener('change', () => { resultado.textContent = ''; carregar(); });
 CEP.rpc('contexto_equipagens').then(({ geral, equipagens }) => {
+  administradas = new Set(equipagens.filter(e => e.papel === 'administrador').map(e => e.id));
   const permitidas = equipagens.filter(e => geral || ['administrador', 'operador'].includes(e.papel));
   if (!permitidas.length) {
     statusCautelas.textContent = 'Esta conta ainda não tem acesso a cautelas.';

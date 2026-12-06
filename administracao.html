@@ -19,6 +19,24 @@
 <label>Equipagem <select id="equipagem-alvo" required></select></label>
 <button type="submit">Designar</button>
 </form>
+<details id="militares">
+<summary>Cadastro de militares</summary>
+<p id="status-militares" role="status"></p>
+<label>Selecionar cadastro <select id="militar-edicao"><option value="">Novo militar</option></select></label>
+<form id="salvar-militar" hidden>
+<label>Graduação <input name="p_graduacao" maxlength="50" required></label>
+<label>Nome completo <input name="p_nome_completo" maxlength="200" required></label>
+<label>Nome de guerra <input name="p_nome_guerra" maxlength="100" required></label>
+<label>Número <input name="p_numero" maxlength="50"></label>
+<label>Função <input name="p_funcao" maxlength="120"></label>
+<label><input type="checkbox" name="p_ativo" checked> Militar ativo</label>
+<button type="submit">Salvar militar</button>
+</form>
+<form id="vincular-militar" hidden>
+<label>Conta para vincular <select name="p_usuario" required></select></label>
+<button type="submit">Vincular militar à conta</button>
+</form>
+</details>
 </section>
 <section id="gestao-acessos" hidden>
 <h2>Solicitações de acesso</h2>

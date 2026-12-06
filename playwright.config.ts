@@ -12,7 +12,7 @@ export default defineConfig({
     launchOptions: { executablePath: process.env.CEP_CHROMIUM },
   },
   webServer: process.env.CEP_BASE_URL ? undefined : {
-    command: 'python3 -m http.server 4173 --bind 127.0.0.1',
+    command: 'node server.mjs',
     url: localURL,
     reuseExistingServer: !process.env.CI,
   },

@@ -13,9 +13,39 @@
 <section id="saldos" hidden>
 <h2>Saldos de materiais ativos</h2>
 <div class="table-scroll"><table>
-<thead><tr><th>Código</th><th>Material</th><th>Modelo</th><th>Carga oficial</th><th>Inventário físico</th><th>Apto livre</th></tr></thead>
+<thead><tr><th>Código</th><th>Material</th><th>Modelo</th><th>Carga oficial</th><th>Inventário físico</th><th>Apto livre</th><th>Cautelado</th><th>Em avaliação</th><th>Em manutenção</th><th>Inservível</th><th>Perdido</th></tr></thead>
 <tbody id="materiais"></tbody>
 </table></div>
+<div id="gestao-carga" hidden>
+<h2>Gestão documental da carga e do saldo</h2>
+<p id="resultado-carga" role="status"></p>
+<details><summary>Cadastrar material</summary>
+<form id="cadastro-material">
+<label>Código <input name="p_codigo" required maxlength="80"></label>
+<label>Nome do material <input name="p_nome" required maxlength="200"></label>
+<label>Modelo <input name="p_modelo" maxlength="100"></label>
+<label>Carga oficial inicial <input name="p_carga" type="number" min="0" max="2147483647" step="1" required></label>
+<label>Quantidade apta conferida <input name="p_aptos" type="number" min="0" max="2147483647" step="1" required></label>
+<label>Documento de origem <input name="p_documento" required maxlength="200"></label>
+<label>Justificativa de cadastro <textarea name="p_justificativa" required maxlength="1000" rows="2"></textarea></label>
+<button type="submit">Cadastrar material</button>
+</form>
+</details>
+<details id="sessao-lancamento"><summary>Lançar alteração documentada</summary>
+<form id="lancamento-material">
+<label>Material <select name="p_material" required></select></label>
+<label>Tipo de alteração <select name="p_tipo">
+<option value="incorporacao">Incorporação na carga oficial</option><option value="descarga">Descarga da carga oficial</option>
+<option value="retificacao">Retificação para nova carga oficial</option><option value="ajuste_entrada">Entrada no saldo apto</option>
+<option value="ajuste_saida">Saída do saldo apto</option>
+</select></label>
+<label>Quantidade <input name="p_quantidade" type="number" min="0" max="2147483647" step="1" required></label>
+<label>Documento da alteração <input name="p_documento" required maxlength="200"></label>
+<label>Justificativa da alteração <textarea name="p_justificativa" required maxlength="1000" rows="2"></textarea></label>
+<button type="submit">Registrar alteração</button>
+</form>
+</details>
+</div>
 <form id="form-conferencia" hidden>
 <h2>Registrar conferência física</h2>
 <p>Informe as contagens dos itens conferidos. A conferência registra as divergências em relação à carga oficial.</p>

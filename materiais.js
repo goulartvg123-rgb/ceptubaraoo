@@ -7,6 +7,40 @@ const formConferencia = el('form-conferencia');
 const resultadoConferencia = el('resultado-conferencia');
 const seletorConferencia = el('conferencia');
 let idConferencia;
+let administrativas = new Set();
+const selecaoMaterial = el('lancamento-material').elements.p_material;
+const estadosSaldo = ['cautelado', 'avaliacao', 'manutencao', 'inservivel', 'perdido'];
+
+function vincularCarga(form, rpc, numeros, mensagem) {
+  let id;
+  form.addEventListener('input', () => { id = undefined; });
+  seletor.addEventListener('change', () => {
+    id = undefined;
+    form.reset();
+    el('resultado-carga').textContent = '';
+  });
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    const dados = Object.fromEntries(new FormData(form));
+    for (const nome of numeros) dados[nome] = Number(dados[nome]);
+    const campos = [...form.elements, seletor];
+    campos.forEach(campo => { campo.disabled = true; });
+    try {
+      id ??= crypto.randomUUID();
+      await CEP.rpc(rpc, { p_equipagem: seletor.value, p_id: id, ...dados });
+      id = undefined;
+      form.reset();
+      el('resultado-carga').textContent = mensagem;
+      await consultar();
+    } catch (error) {
+      el('resultado-carga').textContent = error.message;
+    } finally {
+      campos.forEach(campo => { campo.disabled = false; });
+    }
+  });
+}
+vincularCarga(el('cadastro-material'), 'cadastrar_material', ['p_carga','p_aptos'], 'Material cadastrado.');
+vincularCarga(el('lancamento-material'), 'lancar_material', ['p_quantidade'], 'Alteração registrada.');
 
 function carregarContagens(materiais) {
   const contaveis = materiais.filter(m => m.id && m.carga != null);
@@ -56,10 +90,14 @@ async function consultar() {
   el('detalhe-conferencia').hidden = true;
   statusMateriais.textContent = 'Consultando saldos e conferências…';
   try {
-    const { materiais, conferencias } = await CEP.rpc('consultar_material_carga', { p_equipagem: seletor.value });
-    preencher('materiais', materiais.map(m => [m.codigo, m.nome, m.modelo, m.carga, m.fisico, m.apto]), 6, 'Nenhum material ativo.');
+    const { materiais, conferencias, condicoes = {} } = await CEP.rpc('consultar_material_carga', { p_equipagem: seletor.value });
+    preencher('materiais', materiais.map(m => [m.codigo, m.nome, m.modelo, m.carga, m.fisico, m.apto,
+      ...estadosSaldo.map(estado => condicoes[m.id]?.[estado] ?? 0)]), 11, 'Nenhum material ativo.');
     preencher('conferencias', conferencias.map(c => [c.tipo, c.estado, data(c.criado_em), data(c.finalizado_em)]), 4, 'Nenhuma conferência registrada.');
     carregarContagens(materiais);
+    selecaoMaterial.replaceChildren(...materiais.map(m => new Option(m.codigo + ' · ' + m.nome, m.id)));
+    el('gestao-carga').hidden = !administrativas.has(seletor.value);
+    el('sessao-lancamento').hidden = !materiais.length;
     seletorConferencia.replaceChildren(new Option('Selecione uma conferência', ''), ...conferencias.map(c =>
       new Option([data(c.criado_em), c.tipo, c.estado].join(' · '), c.id)
     ));
@@ -129,6 +167,7 @@ seletorConferencia.addEventListener('change', async () => {
   }
 });
 CEP.rpc('contexto_equipagens').then(({ geral, equipagens }) => {
+  administrativas = new Set(equipagens.filter(e => geral || e.papel === 'administrador').map(e => e.id));
   const permitidas = equipagens.filter(e => geral || ['administrador', 'operador'].includes(e.papel));
   if (!permitidas.length) {
     statusMateriais.textContent = 'Esta conta ainda não tem acesso a materiais.';

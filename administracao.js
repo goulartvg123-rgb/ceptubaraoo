@@ -75,6 +75,7 @@ async function carregarGeral(equipagens) {
       botao.disabled = false;
     }
   });
+  configurarMilitares(usuarios, label);
   el('geral').hidden = false;
 }
 
@@ -94,3 +95,77 @@ async function iniciar() {
 }
 
 iniciar().catch(error => { statusAdmin.textContent = error.message; });
+
+function configurarMilitares(usuarios, label) {
+  const painel = el('militares');
+  const selector = el('militar-edicao');
+  const salvar = el('salvar-militar');
+  const vincular = el('vincular-militar');
+  const status = el('status-militares');
+  let lista = [];
+  let idNovo;
+  vincular.elements.p_usuario.replaceChildren(new Option('Selecione', ''), ...usuarios.map(u => new Option(label(u), u.usuario_id)));
+
+  function preencher() {
+    const militar = lista.find(m => m.id === selector.value);
+    salvar.reset();
+    if (militar) {
+      for (const campo of salvar.elements) {
+        if (campo.type === 'checkbox') campo.checked = militar.ativo;
+        else if (campo.name) campo.value = militar[campo.name.slice(2)] ?? '';
+      }
+    }
+    vincular.hidden = !militar?.ativo;
+    idNovo = undefined;
+  }
+
+  async function listar(id) {
+    lista = await CEP.rpc('listar_militares');
+    selector.replaceChildren(new Option('Novo militar', ''), ...lista.map(m => new Option(
+      [m.graduacao, m.nome_completo, m.ativo ? '' : '(inativo)'].filter(Boolean).join(' '), m.id
+    )));
+    selector.value = id || '';
+    preencher();
+    salvar.hidden = false;
+  }
+
+  painel.addEventListener('toggle', () => {
+    if (!painel.open) return;
+    salvar.hidden = true;
+    vincular.hidden = true;
+    listar(selector.value).catch(error => { status.textContent = error.message; });
+  });
+  selector.addEventListener('change', preencher);
+  salvar.addEventListener('input', () => { idNovo = undefined; });
+  salvar.addEventListener('submit', async event => {
+    event.preventDefault();
+    const dados = Object.fromEntries(new FormData(salvar));
+    const botao = event.submitter;
+    botao.disabled = true;
+    try {
+      idNovo ??= crypto.randomUUID();
+      const id = await CEP.rpc('salvar_militar', {
+        ...dados, p_ativo: salvar.elements.p_ativo.checked, p_id: selector.value || idNovo,
+      });
+      status.textContent = 'Cadastro salvo.';
+      await listar(id);
+    } catch (error) {
+      status.textContent = error.message;
+    } finally {
+      botao.disabled = false;
+    }
+  });
+  vincular.addEventListener('submit', async event => {
+    event.preventDefault();
+    const botao = event.submitter;
+    botao.disabled = true;
+    try {
+      await CEP.rpc('vincular_militar', { p_militar: selector.value, p_usuario: vincular.elements.p_usuario.value });
+      status.textContent = 'Conta vinculada.';
+    } catch (error) {
+      status.textContent = error.message;
+    } finally {
+      botao.disabled = false;
+    }
+  });
+}

@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="pt-BR"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Manutenção preventiva · CEP Tubarão</title><link rel="stylesheet" href="./conta.css">
+<script src="./sessao.js" defer></script><script src="./preventiva.js" defer></script>
+</head><body><main>
+<nav aria-label="Módulos"><a href="./index.html">Página principal</a> · <a href="./operacao.html">Histórico operacional</a></nav>
+<h1>Manutenção preventiva e corretiva</h1>
+<p id="status" role="status"></p>
+<section id="filtros" hidden>
+<label>Equipagem <select id="equipagem"></select></label>
+<label>Ano <input id="ano" type="number" min="1900" max="2200"></label>
+<label>Mês <select id="mes"><option value="">Ano inteiro</option></select></label>
+</section>
+<section id="registro" hidden>
+<h2>Registrar manutenção</h2>
+<form id="form-preventiva">
+<label>Tipo de registro <select name="p_tipo" required></select></label>
+<label id="campo-material">Componente <select name="p_material"></select></label>
+<label id="campo-data"><span>Data</span> <input type="date" name="p_data"></label>
+<label id="campo-fim">Fim do bloqueio <input type="date" name="p_fim"></label>
+<label id="campo-periodicidade">Periodicidade <select name="p_periodicidade">
+<option value="M">Mensal</option><option value="T">Trimestral</option><option value="S">Semestral</option><option value="A">Anual</option>
+</select></label>
+<label id="campo-quantidade">Quantidade <input name="p_quantidade" type="number" min="0" max="2147483647" step="1"></label>
+<label id="campo-texto">Procedimento documentado, observação ou motivo <textarea name="p_texto" rows="2" maxlength="1000"></textarea></label>
+<button type="submit">Registrar</button>
+</form>
+<p id="resultado-preventiva" role="status"></p>
+</section>
+<div id="calendario"></div>
+</main></body></html>

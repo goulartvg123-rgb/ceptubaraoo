@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="pt-BR"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Acervo e missões · CEP Tubarão</title><link rel="stylesheet" href="./conta.css">
+<script src="./sessao.js" defer></script><script src="./qrcode.js" defer></script><script src="./acervo.js" defer></script>
+</head><body><main>
+<nav aria-label="Módulos"><a href="./index.html">Página principal</a> · <a href="./operacao.html">Histórico operacional</a></nav>
+<h1>Acervo e missões</h1>
+<p id="status" role="status"></p>
+<a href="./entrada.html" id="entrar-acervo" hidden>Entrar para consultar o registro</a>
+<section id="selecao" hidden><label>Equipagem <select id="equipagem"></select></label>
+<button id="todos" type="button" hidden>Ver todo o acervo</button></section>
+<section id="cadastro" hidden>
+<details><summary>Novo registro de acervo</summary>
+<form id="registro">
+<label>Categoria <select name="p_tipo">
+<option value="missao">Emprego ou missão</option><option value="foto">Registro fotográfico</option>
+<option value="documento">Documento oficial</option><option value="manual">Manual oficial</option>
+<option value="procedimento">Procedimento oficial</option><option value="conhecimento_pratico">Conhecimento prático</option>
+</select></label>
+<label>Título <input name="p_titulo" required maxlength="200"></label>
+<label>Referência no acervo institucional <input name="p_referencia" required maxlength="300"></label>
+<label>Data de referência <input name="p_data" type="date"></label>
+<label>Descrição <textarea name="p_descricao" maxlength="2000" rows="3"></textarea></label>
+<button type="submit">Registrar no acervo</button>
+</form></details>
+</section>
+<div id="registros"></div>
+</main></body></html>

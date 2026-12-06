@@ -15,3 +15,44 @@ test('painel acessado diretamente exige sessão', async ({ page }) => {
   await expect(page.getByText('Sessão encerrada. Entre novamente.')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Administrador Geral' })).toBeHidden();
 });
+
+test('servidor protege arquivos Bailey e não publica a árvore do repositório', async ({ request }) => {
+  for (const path of ['./privado/bailey', './privado/planilha-bailey']) {
+    expect((await request.get(path)).status()).toBe(401);
+  }
+  for (const path of ['./Motor_Bailey_Editavel_v12.xlsx', './.git/config', './server.mjs']) {
+    expect((await request.get(path)).status()).toBe(404);
+  }
+});
+
+test('servidor valida a autorização antes de ler a versão privada', async ({ request }) => {
+  const { servidor } = await import('../server.mjs');
+  const { mkdtemp, writeFile, rm } = await import('node:fs/promises');
+  const { join } = await import('node:path');
+  const { tmpdir } = await import('node:os');
+  const diretorio = await mkdtemp(join(tmpdir(), 'cep-hml-'));
+  await writeFile(join(diretorio, 'bailey.html'), 'HML documento privado');
+  const servidorTeste = servidor({
+    privateDir: diretorio,
+    autorizar: async token => token === 'Bearer permitido' ? 200 : token === 'Bearer expirado' ? 401 : 403,
+  });
+  try {
+    await new Promise<void>(resolve => servidorTeste.listen(0, '127.0.0.1', resolve));
+    const endereco = servidorTeste.address();
+    if (!endereco || typeof endereco === 'string') throw new Error('Porta indisponível');
+    const url = 'http://127.0.0.1:' + endereco.port + '/privado/bailey';
+    for (const [token, status] of [['expirado', 401], ['outro', 403]] as const) {
+      const response = await request.get(url, { headers: { Authorization: 'Bearer ' + token } });
+      expect(response.status()).toBe(status);
+      expect(await response.text()).toBe('');
+    }
+    const response = await request.get(url, { headers: { Authorization: 'Bearer permitido' } });
+    expect(response.status()).toBe(200);
+    expect(response.headers()['cache-control']).toBe('no-store');
+    expect(await response.text()).toBe('HML documento privado');
+  } finally {
+    servidorTeste.closeAllConnections();
+    await new Promise<void>(resolve => servidorTeste.close(() => resolve()));
+    await rm(diretorio, { recursive: true, force: true });
+  }
+});

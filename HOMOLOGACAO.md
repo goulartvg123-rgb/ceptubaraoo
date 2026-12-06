@@ -87,3 +87,41 @@ O repositório e o pacote estático legado são públicos. O menu esconde o prot
 Após remover os dados fictícios, a tabela de materiais do Supabase ficou sem registros. A base Bailey legada continua no repositório. A entrada dos materiais legítimos no Supabase requer o vínculo entre os códigos e as equipagens, a referência de carga e o saldo inicial de cada material.
 
 A emissão usa o militar associado à conta administrativa como autorizador. O registro de devolução usa o militar associado à conta que recebe o item. O formulário registra a referência do documento. A vinculação de militares a contas, os modelos oficiais de documentos e o aceite da regra de autorização ficam para validação do responsável.
+
+## Missão 02 · 06/12/2026
+
+| Módulo | Situação na branch de homologação |
+| --- | --- |
+| Entrada e administração | Painel após login, funções administrativas com invocadores públicos e autorização no esquema privado. |
+| Material-carga | Cadastro e conferência comuns às seis equipagens. Incorporação, descarga e retificação do livro oficial. Ajustes físicos de entrada e saída do apto com documento, justificativa e auditoria. |
+| Disponibilidade | Saldos por condição calculados a partir dos movimentos. Carga, físico, apto, cautelado, avaliação, manutenção, inservível e perdido aparecem separadamente. |
+| Militares | Cadastro central, edição, inativação e vinculação pelo Administrador Geral. Novos documentos preservam a identificação dos participantes na data de registro. |
+| Cautelas | Exibição prioritária de pendências, documento imprimível e histórico. Perda documentada com DIEx privado, limitada ao administrador designado para a equipagem. |
+| Manutenção | Agenda anual com filtro mensal, periodicidades M/T/S/A, bloqueios, metas por componente, execuções e ocorrências manuais. As ocorrências corretivas e os resultados parciais continuam no Histórico operacional. |
+| Bailey | Arquivos originais preservados fora da árvore pública atual. A comparação usa o mesmo motor v12 com os saldos de referência e imediato fornecidos por um mapa privado validado estruturalmente. |
+| Acervo e missões | Registro de referências de missões, fotos, documentos, manuais, procedimentos e conhecimento prático. QR Code abre o registro por URL autenticada. O acervo guarda referências, com anexos do acervo geral ainda pendentes. |
+
+### Servidor privado e exposição anterior
+
+`server.mjs` serve uma lista explícita de arquivos públicos. O motor, a planilha e o mapa exigem token aceito pelo Supabase e permissão Bailey ou Administração Geral. O servidor retorna 401 sem sessão e 403 sem escopo. Arquivos privados são servidos com `Cache-Control: no-store` e ficam fora do checkout público.
+
+Execute `npm ci` e `PORT=3000 CEP_PRIVATE_DIR=/caminho/privado node server.mjs` no ambiente protegido. Provisionar `bailey.html` e `bailey.xlsx` a partir do acervo privado da instituição. As cópias preservadas nesta sessão são byte a byte iguais ao legado anterior e ficaram em diretório privado do Cloud. Use `mapa-bailey.json` no mesmo diretório, com registros contendo `codigo` do Supabase, `linha` da referência do motor e `modelo` M1/M2. A comparação não grava saldo nem simulação. O histórico automático de capacidade fica condicionado à validação oficial do mapa, dos cenários e do inventário.
+
+O GitHub Pages continua configurado para a branch pública `main`. Os artefatos antigos também estão em commits públicos. Remover arquivos da árvore de homologação não remove cópias antigas. O responsável precisa decidir o desligamento do Pages legado e o tratamento do repositório, histórico Git e eventuais cópias públicas antes da publicação do servidor protegido.
+
+O Supabase Advisor deixou de apontar as cinco funções `SECURITY DEFINER` executáveis no esquema público. As tabelas operacionais privadas mantêm RLS sem acesso direto previsto. O Advisor continua indicando proteção contra senhas comprometidas desativada. A organização está no plano Free e esse controle nativo exige Pro ou superior. Nenhuma mudança de cobrança foi realizada.
+
+### Inventários oficiais e documentos
+
+Valide o arquivo privado com `node scripts/validar-inventario.mjs /caminho/privado/inventario.json`. O JSON é uma lista com `equipagem`, `codigo`, `nome`, `documento`, `justificativa`, `carga`, `fisico`, `apto`, `cautelado`, `avaliacao`, `manutencao`, `inservivel` e `perdido`. Use os códigos atuais das seis equipagens. A validação estrutural não grava no banco. Para condições diferentes de apto, associe cada saldo aos documentos e movimentos correspondentes antes do carregamento. Nenhum quantitativo oficial foi presumido.
+
+O documento imprimível é um relatório de conferência, sujeito à validação do modelo institucional. Documentos antigos sem fotografia cadastral exibem indicação de identidade histórica indisponível. A consulta do calendário exibe referências fornecidas pelo administrador, sem criar procedimentos técnicos.
+
+### Verificação e homologação
+
+1. Rode `npm ci`, `npx playwright install chromium` e `npm run test:e2e`. Para testar localmente o motor original e a comparação, configure `CEP_PRIVATE_DIR`. Em CI, o fluxo de autorização é exercitado com conteúdo sintético.
+2. Execute `supabase/tests/missao02.sql` e `supabase/tests/fluxo_integrado_acesso.sql` no banco de desenvolvimento. Eles usam transações revertidas com marcadores HML. Nenhuma alteração em conta legítima é persistida pelos testes.
+3. Com contas de ensaio, confira cadastro militar, permissões e carga documental. Compare a carga, o físico e o apto antes e depois de um lançamento, cautela, devolução e perda. Compare a fotografia cadastral dos documentos depois de editar ou inativar um participante.
+4. Registre metas e execuções em dois componentes e verifique que o excesso de execução de um não cobre o outro. Confira bloqueios de dias, abertura de ocorrência e atualização dos saldos após resultado técnico.
+5. Após validar o mapa e o inventário Bailey, teste referência e capacidade imediata com casos da planilha original e com documento de conferência. Valide os demais motores somente quando houver literatura e regras próprias.
+6. Valide a origem dos materiais e documentos, a política de acesso externa ao repositório e a versão imprimível. Use os QR Codes para testar navegação autenticada e confirme que links diretos mantêm os mesmos limites.

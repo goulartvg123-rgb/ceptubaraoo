@@ -1,0 +1,151 @@
+const el = id => document.getElementById(id);
+const eq = el('equipagem');
+const ano = el('ano');
+const mes = el('mes');
+const form = el('form-preventiva');
+const statusPreventiva = el('status');
+let dadosAno;
+let idRegistro;
+const meses = new Intl.DateTimeFormat('pt-BR', { month: 'long', timeZone: 'UTC' });
+for (let i = 0; i < 12; i++) mes.add(new Option(meses.format(new Date(Date.UTC(2000, i, 1))), String(i + 1).padStart(2, '0')));
+ano.value = new Intl.DateTimeFormat('pt-BR', { year: 'numeric', timeZone: 'America/Sao_Paulo' }).format(new Date());
+const periodicidades = { M: 'Mensal', T: 'Trimestral', S: 'Semestral', A: 'Anual' };
+const rotulos = { meta: 'Meta de componente', agenda: 'Programação', bloqueio: 'Bloqueio de datas',
+  execucao: 'Execução preventiva', ocorrencia: 'Abertura de ocorrência' };
+
+function campos() {
+  const tipo = form.elements.p_tipo.value;
+  const mapa = {
+    material: tipo !== 'bloqueio', data: tipo !== 'ocorrencia', fim: tipo === 'bloqueio',
+    periodicidade: ['agenda', 'execucao'].includes(tipo), quantidade: ['meta', 'execucao', 'ocorrencia'].includes(tipo),
+    texto: tipo !== 'meta',
+  };
+  for (const [nome, visivel] of Object.entries(mapa)) {
+    el('campo-' + nome).hidden = !visivel;
+    form.elements['p_' + nome].disabled = !visivel;
+    form.elements['p_' + nome].required = visivel;
+  }
+  el('campo-data').querySelector('span').textContent = tipo === 'meta' ? 'Primeiro dia do mês da meta' : 'Data';
+  form.elements.p_quantidade.min = tipo === 'meta' ? '0' : '1';
+  form.querySelector('button').disabled = mapa.material && !form.elements.p_material.options.length;
+}
+
+function tabela(titulo, colunas, linhas) {
+  const secao = document.createElement('section');
+  const heading = document.createElement('h2');
+  heading.textContent = titulo;
+  secao.append(heading);
+  if (!linhas.length) {
+    const vazio = document.createElement('p');
+    vazio.textContent = 'Nenhum registro no período.';
+    secao.append(vazio);
+    return secao;
+  }
+  const scroll = document.createElement('div');
+  scroll.className = 'table-scroll';
+  const table = document.createElement('table');
+  const header = table.createTHead().insertRow();
+  for (const coluna of colunas) {
+    const th = document.createElement('th');
+    th.scope = 'col';
+    th.textContent = coluna;
+    header.append(th);
+  }
+  const corpo = table.createTBody();
+  for (const linha of linhas) {
+    const tr = corpo.insertRow();
+    linha.forEach(celula => { tr.insertCell().textContent = celula ?? '—'; });
+  }
+  scroll.append(table);
+  secao.append(scroll);
+  return secao;
+}
+
+function render() {
+  if (!dadosAno) return;
+  const { agenda, bloqueios, metas, execucoes } = dadosAno;
+  const periodo = ano.value + '-' + mes.value;
+  const selecionar = (linhas, chave) => linhas.filter(linha => !mes.value || linha[chave].startsWith(periodo));
+  const data = v => v.split('-').reverse().join('/');
+  const componente = r => r.codigo + ' · ' + r.nome;
+  const bloqueiosVisiveis = bloqueios.filter(b => !mes.value || b.inicio.slice(0, 7) <= periodo && b.fim.slice(0, 7) >= periodo);
+  el('calendario').replaceChildren(
+    tabela('Calendário', ['Data', 'Componente', 'Periodicidade', 'Procedimento'],
+      selecionar(agenda, 'data').map(r => [data(r.data), componente(r), periodicidades[r.periodicidade], r.procedimento])),
+    tabela('Bloqueios', ['Início', 'Fim', 'Motivo'], bloqueiosVisiveis.map(r => [data(r.inicio), data(r.fim), r.motivo])),
+    tabela('Metas por componente', ['Mês', 'Componente', 'Meta', 'Realizado', 'Cumprido', 'Saldo'],
+      selecionar(metas, 'mes').map(r => [r.mes.slice(0, 7), componente(r), r.meta, r.realizado, r.cumprido, r.saldo])),
+    tabela('Execuções', ['Data', 'Componente', 'Periodicidade', 'Quantidade', 'Observação'],
+      selecionar(execucoes, 'data').map(r => [data(r.data), componente(r), periodicidades[r.periodicidade], r.quantidade, r.observacao]))
+  );
+}
+
+async function carregar() {
+  if (!ano.checkValidity() || !ano.value) return;
+  eq.disabled = ano.disabled = true;
+  statusPreventiva.textContent = 'Consultando a programação…';
+  try {
+    dadosAno = await CEP.rpc('consultar_preventiva', { p_equipagem: eq.value, p_ano: Number(ano.value) });
+    const tipos = dadosAno.administracao ? Object.keys(rotulos) : ['execucao', 'ocorrencia'];
+    const anterior = form.elements.p_tipo.value;
+    form.elements.p_tipo.replaceChildren(...tipos.map(tipo => new Option(rotulos[tipo], tipo)));
+    if (tipos.includes(anterior)) form.elements.p_tipo.value = anterior;
+    form.elements.p_material.replaceChildren(...dadosAno.materiais.map(m => new Option(m.codigo + ' · ' + m.nome, m.id)));
+    campos();
+    render();
+    el('registro').hidden = false;
+    statusPreventiva.textContent = '';
+  } catch (error) {
+    dadosAno = null;
+    el('registro').hidden = true;
+    el('calendario').replaceChildren();
+    statusPreventiva.textContent = error.message;
+  } finally {
+    eq.disabled = ano.disabled = false;
+  }
+}
+
+form.elements.p_tipo.addEventListener('change', campos);
+form.addEventListener('input', () => { idRegistro = undefined; });
+form.addEventListener('submit', async event => {
+  event.preventDefault();
+  const dados = new FormData(form);
+  const botao = event.submitter;
+  botao.disabled = true;
+  const resultado = el('resultado-preventiva');
+  try {
+    idRegistro ??= crypto.randomUUID();
+    await CEP.rpc('registrar_preventiva', {
+      p_equipagem: eq.value, p_id: idRegistro, p_tipo: dados.get('p_tipo'),
+      p_material: dados.get('p_material') || null, p_data: dados.get('p_data') || null, p_fim: dados.get('p_fim') || null,
+      p_periodicidade: dados.get('p_periodicidade'), p_quantidade: dados.has('p_quantidade') ? Number(dados.get('p_quantidade')) : null,
+      p_texto: dados.get('p_texto'),
+    });
+    idRegistro = undefined;
+    resultado.textContent = 'Registro de manutenção salvo.';
+    await carregar();
+  } catch (error) {
+    resultado.textContent = error.message;
+  } finally {
+    campos();
+  }
+});
+eq.addEventListener('change', () => {
+  idRegistro = undefined;
+  form.reset();
+  el('resultado-preventiva').textContent = '';
+  carregar();
+});
+ano.addEventListener('change', carregar);
+mes.addEventListener('change', render);
+
+CEP.rpc('contexto_equipagens').then(({ geral, equipagens }) => {
+  const permitidas = equipagens.filter(e => geral || ['administrador', 'operador'].includes(e.papel));
+  if (!permitidas.length) {
+    statusPreventiva.textContent = 'Esta conta não tem acesso à manutenção.';
+    return;
+  }
+  eq.replaceChildren(...permitidas.map(e => new Option(e.nome, e.id)));
+  el('filtros').hidden = false;
+  return carregar();
+}).catch(error => { statusPreventiva.textContent = error.message; });

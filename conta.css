@@ -18,3 +18,11 @@ th,td{padding:8px;text-align:left;border-bottom:1px solid #dce3dc}
   .table-scroll{overflow:visible}
   tr{break-inside:avoid}
 }
+input,select,textarea{box-sizing:border-box;max-width:100%}
+input:not([type=checkbox]){font:inherit;padding:8px;border:1px solid #a4b7ad;border-radius:6px}
+summary{cursor:pointer;margin-block:8px;font-weight:600}
+[hidden]{display:none!important}
+@media print{
+  body.imprimir-cautela main > :not(#documento-cautela){display:none}
+  body.imprimir-cautela #documento-cautela{border:none;margin:0}
+}

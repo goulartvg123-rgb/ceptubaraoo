@@ -75,6 +75,13 @@ const CEP = (() => {
   return {
     login: async credentials => save(await request('/auth/v1/token?grant_type=password', credentials)),
     signup: (credentials, redirect) => request('/auth/v1/signup?redirect_to=' + encodeURIComponent(redirect), credentials),
+    arquivo: async caminho => {
+      const access = await token();
+      if (!access) throw new Error('Sessão encerrada. Entre novamente.');
+      const response = await fetch(caminho, { headers: { Authorization: 'Bearer ' + access }, cache: 'no-store' });
+      if (!response.ok) throw new Error(response.status === 503 ? 'Arquivo privado indisponível neste ambiente.' : 'Acesso ao arquivo negado.');
+      return response;
+    },
     user: () => authenticated('/auth/v1/user'),
     rpc: (name, body = {}) => authenticated('/rest/v1/rpc/' + name, body),
     logout: async () => {

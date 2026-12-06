@@ -11,6 +11,17 @@
 <p id="status" role="status">Consultando seu acesso…</p>
 <section id="escopo" hidden><label>Equipagem <select id="equipagem"></select></label></section>
 <p id="resultado" role="status"></p>
+<section id="lista-cautelas" hidden>
+<h2>Cautelas da equipagem</h2>
+<p id="sem-cautelas" hidden>Nenhuma cautela registrada.</p>
+<label id="selecao-documento">Consultar documento <select id="cautela-documento"></select></label>
+<button id="consultar-cautela" type="button">Abrir documento</button>
+</section>
+<section id="documento-cautela" hidden>
+<h2>Documento de cautela</h2>
+<div id="conteudo-cautela"></div>
+<button id="imprimir-cautela" type="button">Imprimir documento</button>
+</section>
 <section id="emissao" hidden>
 <h2>Emitir cautela</h2>
 <form id="emitir">
@@ -32,6 +43,17 @@
 <label>Condição <select name="p_condicao"><option value="apto">Apto</option><option value="alterado">Alterado</option></select></label>
 <label>Observação <textarea name="p_observacao" maxlength="1000" rows="2"></textarea></label>
 <button type="submit">Registrar devolução</button>
+</form>
+</section>
+<section id="perdas" hidden>
+<h2>Registrar perda documentada</h2>
+<form id="registrar-perda">
+<label>Item pendente para perda <select name="p_item" required></select></label>
+<label>Quantidade da perda <input name="p_quantidade" type="number" min="1" max="2147483647" step="1" required></label>
+<label>Referência DIEx <input name="p_referencia" maxlength="200" required></label>
+<label>Arquivo DIEx em PDF <input id="pdf-perda" type="file" accept="application/pdf" required></label>
+<label>Justificativa da perda <textarea name="p_justificativa" maxlength="1000" required rows="2"></textarea></label>
+<button type="submit">Registrar perda</button>
 </form>
 </section>
 <p><a href="./operacao.html">Consultar histórico operacional</a></p>
