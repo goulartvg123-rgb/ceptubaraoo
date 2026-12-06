@@ -125,3 +125,13 @@ O documento imprimível é um relatório de conferência, sujeito à validação
 4. Registre metas e execuções em dois componentes e verifique que o excesso de execução de um não cobre o outro. Confira bloqueios de dias, abertura de ocorrência e atualização dos saldos após resultado técnico.
 5. Após validar o mapa e o inventário Bailey, teste referência e capacidade imediata com casos da planilha original e com documento de conferência. Valide os demais motores somente quando houver literatura e regras próprias.
 6. Valide a origem dos materiais e documentos, a política de acesso externa ao repositório e a versão imprimível. Use os QR Codes para testar navegação autenticada e confirme que links diretos mantêm os mesmos limites.
+
+### Resultado registrado da Missão 02
+
+- Commit funcional `682f2de` em `homologacao-integrada`. A atualização manteve `main` no commit verificado `137ba37`.
+- Migrações aplicadas em `gestao-equipagens-dev`: `20261206113932`, `20261206114259`, `20261206114448`, `20261206114757`, `20261206115136`, `20261206115344` e `20261206115623`. O banco passou a expor 34 RPCs e zero funções `SECURITY DEFINER` no esquema público.
+- Playwright local passou 18 de 18 cenários, incluindo viewport móvel de 390 px, cálculo Bailey com arquivo original e mapa fictício, acesso negado e sessão expirada. As transições de interface usam respostas simuladas. A negativa anônima da Data API consulta o Supabase real.
+- O ensaio autenticado em Chromium confirmou no Supabase real login, consulta de manutenção e acervo, negativa de acesso ao cadastro militar, leitura do Bailey privado e encerramento de sessão.
+- Os testes SQL da Missão 02 e do fluxo anterior passaram no banco real com rollback. A missão corrigiu uma referência ambígua aos limites do calendário, uma condição de corrida no formulário de militares e seletores Playwright que identificavam mais de um elemento.
+- Os testes anteriores falharam na etapa Playwright da execução `47568308691`. O artefato histórico retornou HTTP 403 no download. A suíte atualizada passou no [GitHub Actions, execução 47647660087](https://github.com/goulartvg123-rgb/ceptubaraoo/actions/runs/47647660087).
+- A conta usada no ensaio real, seu perfil e sua permissão foram removidos pelo roteiro exato em `supabase/tests/limpar_hml_navegador_20261206.sql`, testado primeiro com rollback. Após a limpeza o banco tinha seis equipagens, um Administrador Geral, zero materiais, zero militares e zero contas HML. A auditoria foi mantida.
