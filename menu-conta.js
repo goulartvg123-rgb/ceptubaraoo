@@ -70,6 +70,7 @@ document.getElementById('abrir-bailey').addEventListener('click', async event =>
       .replace('<html lang="pt-BR">', '<html lang="pt-BR" class="sessao-confirmada legado-bailey">')
       .replace('<script src="menu-conta.js" defer></script>', '<style>#menu-conta{display:none!important}</style>') + '<script src="bailey-integracao.js"></script>';
     motor.hidden = false;
+    document.getElementById('aviso-legado').hidden = false;
     document.getElementById('baixar-bailey').hidden = false;
     document.getElementById('comparar-bailey').hidden = false;
     statusBailey.textContent = '';

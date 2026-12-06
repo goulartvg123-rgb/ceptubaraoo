@@ -76,6 +76,7 @@ async function carregarGeral(equipagens) {
     }
   });
   configurarMilitares(usuarios, label);
+  configurarAuditoria(usuarios, label);
   el('geral').hidden = false;
 }
 
@@ -168,4 +169,37 @@ function configurarMilitares(usuarios, label) {
       botao.disabled = false;
     }
   });
+}
+
+function configurarAuditoria(usuarios, label) {
+  const painel = el('auditoria-geral');
+  const filtro = el('filtro-auditoria');
+  const status = el('estado-auditoria');
+  const corpo = el('eventos-auditoria');
+  const nomes = new Map(usuarios.map(u => [u.usuario_id, label(u)]));
+  let consultaAtual = 0;
+  async function consultar() {
+    const consulta = ++consultaAtual;
+    filtro.disabled = true;
+    status.textContent = 'Consultando auditoria…';
+    corpo.replaceChildren();
+    try {
+      const eventos = await CEP.rpc('consultar_auditoria_geral', { p_tabela: filtro.value || null });
+      if (consulta !== consultaAtual) return;
+      for (const registro of eventos) {
+        const linha = corpo.insertRow();
+        for (const valor of [new Date(registro.ocorrido_em).toLocaleString('pt-BR'), registro.tabela,
+          registro.acao, registro.ator ? nomes.get(registro.ator) || registro.ator : 'Sistema']) {
+          linha.insertCell().textContent = valor;
+        }
+      }
+      status.textContent = eventos.length ? 'Até 100 eventos, dos mais recentes aos mais antigos.' : 'Nenhum evento encontrado.';
+    } catch (error) {
+      if (consulta === consultaAtual) status.textContent = error.message;
+    } finally {
+      if (consulta === consultaAtual) filtro.disabled = false;
+    }
+  }
+  painel.addEventListener('toggle', () => { if (painel.open) consultar(); });
+  filtro.addEventListener('change', consultar);
 }

@@ -4,6 +4,7 @@ const localURL = 'http://127.0.0.1:4173/';
 
 export default defineConfig({
   testDir: './tests',
+  testIgnore: '**/unit/**',
   reporter: [['list'], ['html', { open: 'never' }]],
   use: {
     baseURL: process.env.CEP_BASE_URL || localURL,

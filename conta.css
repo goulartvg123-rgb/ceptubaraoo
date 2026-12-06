@@ -26,3 +26,6 @@ summary{cursor:pointer;margin-block:8px;font-weight:600}
   body.imprimir-cautela main > :not(#documento-cautela){display:none}
   body.imprimir-cautela #documento-cautela{border:none;margin:0}
 }
+.orientacao-tabela{font-size:.875rem}
+@media(min-width:1050px){.orientacao-tabela{display:none}}
+@media print{.orientacao-tabela{display:none}}

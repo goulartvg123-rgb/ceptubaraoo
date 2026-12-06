@@ -181,10 +181,7 @@ vincular(devolver, 'registrar_devolucao_item', dados => (
 vincular(perda, 'registrar_perda_documentada', async dados => {
   const arquivo = el('pdf-perda').files[0];
   if (!arquivo || arquivo.size > 2097152) throw new Error('Selecione um PDF de até 2 MiB.');
-  const bytes = new Uint8Array(await arquivo.arrayBuffer());
-  let texto = '';
-  for (let i = 0; i < bytes.length; i += 8192) texto += String.fromCharCode(...bytes.subarray(i, i + 8192));
-  return { ...dados, p_quantidade: Number(dados.p_quantidade), p_pdf: btoa(texto) };
+  return { ...dados, p_quantidade: Number(dados.p_quantidade), p_pdf: await CEP.arquivoBase64(arquivo) };
 }, 'Perda registrada.');
 
 receberItem.addEventListener('change', configurarItem);
@@ -220,13 +217,7 @@ function mostrarPerdas(conteudo, perdas, escopo) {
         botao.disabled = true;
         try {
           const arquivo = await CEP.rpc('baixar_diex', { p_equipagem: escopo, p_perda: perda.id });
-          const bytes = Uint8Array.from(atob(arquivo), caractere => caractere.charCodeAt(0));
-          const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
-          const link = document.createElement('a');
-          link.href = url;
-          link.download = 'DIEx-' + perda.id + '.pdf';
-          link.click();
-          setTimeout(() => URL.revokeObjectURL(url), 1000);
+          CEP.baixarArquivo(arquivo, 'application/pdf', 'DIEx-' + perda.id + '.pdf');
         } catch (error) {
           resultado.textContent = error.message;
         } finally {

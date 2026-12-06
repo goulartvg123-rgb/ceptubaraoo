@@ -82,6 +82,21 @@ const CEP = (() => {
       if (!response.ok) throw new Error(response.status === 503 ? 'Arquivo privado indisponível neste ambiente.' : 'Acesso ao arquivo negado.');
       return response;
     },
+    arquivoBase64: async arquivo => {
+      const bytes = new Uint8Array(await arquivo.arrayBuffer());
+      let texto = '';
+      for (let i = 0; i < bytes.length; i += 8192) texto += String.fromCharCode(...bytes.subarray(i, i + 8192));
+      return btoa(texto);
+    },
+    baixarArquivo: (base64, tipo, nome) => {
+      const bytes = Uint8Array.from(atob(base64), caractere => caractere.charCodeAt(0));
+      const url = URL.createObjectURL(new Blob([bytes], { type: tipo }));
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = nome;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    },
     user: () => authenticated('/auth/v1/user'),
     rpc: (name, body = {}) => authenticated('/rest/v1/rpc/' + name, body),
     logout: async () => {

@@ -44,7 +44,7 @@ function cartao(item) {
       statusAcervo.textContent = 'Não foi possível gerar o QR Code.';
     }
   });
-  secao.append(link, botao);
+  secao.append(link, botao, painelAnexo(item.id, eq.value));
   return secao;
 }
 
@@ -120,3 +120,75 @@ CEP.rpc('contexto_equipagens').then(async ({ geral, equipagens }) => {
     });
   }
 });
+
+function painelAnexo(registroId, equipagemId) {
+  const detalhes = document.createElement('details');
+  const resumo = document.createElement('summary');
+  resumo.textContent = 'Anexo privado';
+  const corpo = document.createElement('div');
+  detalhes.append(resumo, corpo);
+  async function atualizar() {
+    corpo.textContent = 'Consultando anexo…';
+    try {
+      const parametros = { p_equipagem: equipagemId, p_registro: registroId };
+      const metadados = await CEP.rpc('acervo_anexo', { ...parametros, p_conteudo: false });
+      corpo.replaceChildren();
+      if (metadados) {
+        const baixar = document.createElement('button');
+        baixar.type = 'button';
+        baixar.textContent = 'Baixar anexo';
+        baixar.addEventListener('click', async () => {
+          baixar.disabled = true;
+          try {
+            const arquivo = await CEP.rpc('acervo_anexo', { ...parametros, p_conteudo: true });
+            const extensao = { 'application/pdf': 'pdf', 'image/jpeg': 'jpg', 'image/png': 'png' }[arquivo?.tipo];
+            if (!extensao || !arquivo.base64) throw new Error('Anexo indisponível.');
+            CEP.baixarArquivo(arquivo.base64, arquivo.tipo, 'Acervo-' + registroId + '.' + extensao);
+          } catch (error) {
+            statusAcervo.textContent = error.message;
+          } finally {
+            baixar.disabled = false;
+          }
+        });
+        corpo.append(baixar);
+      } else {
+        const vazio = document.createElement('p');
+        vazio.textContent = 'Nenhum arquivo associado.';
+        corpo.append(vazio);
+        if (!administrativas.has(equipagemId)) return;
+        const formulario = document.createElement('form');
+        const label = document.createElement('label');
+        label.textContent = 'PDF, JPEG ou PNG até 2 MiB ';
+        const arquivo = document.createElement('input');
+        arquivo.type = 'file';
+        arquivo.accept = 'application/pdf,image/jpeg,image/png';
+        arquivo.required = true;
+        label.append(arquivo);
+        const enviar = document.createElement('button');
+        enviar.textContent = 'Anexar arquivo';
+        formulario.append(label, enviar);
+        formulario.addEventListener('submit', async event => {
+          event.preventDefault();
+          const selecionado = arquivo.files[0];
+          enviar.disabled = true;
+          try {
+            if (!selecionado || selecionado.size > 2097152) throw new Error('Selecione um arquivo de até 2 MiB.');
+            const conteudo = await CEP.arquivoBase64(selecionado);
+            await CEP.rpc('acervo_anexar', { ...parametros, p_tipo: selecionado.type, p_base64: conteudo });
+            statusAcervo.textContent = 'Anexo preservado no acervo.';
+            await atualizar();
+          } catch (error) {
+            statusAcervo.textContent = error.message;
+          } finally {
+            enviar.disabled = false;
+          }
+        });
+        corpo.append(formulario);
+      }
+    } catch (error) {
+      corpo.textContent = error.message;
+    }
+  }
+  detalhes.addEventListener('toggle', () => { if (detalhes.open) atualizar(); });
+  return detalhes;
+}

@@ -17,6 +17,13 @@ declare
   preventiva jsonb;
   material2 uuid := gen_random_uuid();
   acervo uuid := gen_random_uuid();
+  ciclo uuid := gen_random_uuid();
+  conf_ciclo uuid := gen_random_uuid();
+  cautela_ciclo uuid := gen_random_uuid();
+  item_ciclo uuid;
+  ocorrencia_ciclo uuid;
+  devolucao_ciclo uuid := gen_random_uuid();
+  saldo_ciclo jsonb;
   saldos jsonb;
 begin
   assert not exists(select 1 from pg_proc where pronamespace='public'::regnamespace and prosecdef);
@@ -33,6 +40,11 @@ begin
   set local role authenticated;
   perform set_config('request.jwt.claims',jsonb_build_object('sub',operador,'role','authenticated')::text,true);
   assert not public.meu_acesso_administrativo();
+  begin
+    perform public.consultar_auditoria_geral();
+    raise exception 'Operador abriu a auditoria geral';
+  exception when insufficient_privilege then null;
+  end;
   assert not exists(select 1 from public.listar_usuarios_administracao());
   begin
     perform public.designar_administrador_equipagem(operador,outra);
@@ -119,6 +131,55 @@ begin
   assert public.saldos_por_condicao(eq)->(material::text)->>'avaliacao'='1';
   assert public.registrar_acervo(eq,acervo,'conhecimento_pratico','HML registro','HML-ACERVO',null,null)=acervo;
   assert exists(select 1 from public.consultar_acervo(eq,acervo) where natureza='pratica');
+  perform public.acervo_anexar(eq,acervo,'application/pdf','JVBERi0xLjQK');
+  perform public.acervo_anexar(eq,acervo,'application/pdf','JVBERi0xLjQK');
+  assert public.acervo_anexo(eq,acervo,false)->>'base64' is null;
+  assert public.acervo_anexo(eq,acervo,true)->>'base64'='JVBERi0xLjQK';
+  begin
+    perform public.acervo_anexo(outra,acervo,true);
+    raise exception 'Anexo acessível fora da equipagem';
+  exception when insufficient_privilege then null;
+  end;
+
+  perform public.cadastrar_material(eq,ciclo,'HML-CICLO','HML ciclo',null,20,18,'HML-INICIAL','HML ensaio');
+  assert public.saldos_por_condicao(eq)->(ciclo::text)->>'apto_livre'='18';
+  perform public.registrar_conferencia_fisica(eq,conf_ciclo,'parcial',
+    jsonb_build_array(jsonb_build_object('material_id',ciclo,'contada',17)));
+  assert exists(select 1 from public.detalhar_conferencia(eq,conf_ciclo) where divergencia=-3);
+  assert public.saldos_por_condicao(eq)->(ciclo::text)->>'apto_livre'='18';
+
+  perform public.lancar_material(eq,ciclo,gen_random_uuid(),'ajuste_saida',1,'HML-AJUSTE','HML divergência conferida');
+  assert public.saldos_por_condicao(eq)->(ciclo::text)->>'apto_livre'='17';
+  perform public.emitir_cautela(eq,cautela_ciclo,id_militar,id_militar,'HML ciclo','HML-CAUTELA',
+    jsonb_build_array(jsonb_build_object('material_id',ciclo,'quantidade',8)));
+  saldo_ciclo:=public.saldos_por_condicao(eq)->(ciclo::text);
+  assert saldo_ciclo->>'apto_livre'='9' and saldo_ciclo->>'cautelado'='8';
+  select (p->>'id')::uuid into strict item_ciclo
+  from jsonb_array_elements(public.preparar_cautelas(eq)->'pendencias') p where p->>'cautela'=cautela_ciclo::text;
+  perform public.registrar_devolucao_item(eq,devolucao_ciclo,item_ciclo,2,'apto','HML retorno');
+  perform public.registrar_devolucao_item(eq,devolucao_ciclo,item_ciclo,2,'apto','HML retorno');
+  saldo_ciclo:=public.saldos_por_condicao(eq)->(ciclo::text);
+  assert saldo_ciclo->>'apto_livre'='11' and saldo_ciclo->>'cautelado'='6';
+  perform public.registrar_devolucao_item(eq,gen_random_uuid(),item_ciclo,4,'alterado','HML avaria');
+  saldo_ciclo:=public.saldos_por_condicao(eq)->(ciclo::text);
+  assert saldo_ciclo->>'avaliacao'='4' and saldo_ciclo->>'cautelado'='2';
+
+  select (p->>'id')::uuid into strict ocorrencia_ciclo
+  from jsonb_array_elements(public.consultar_operacao_equipagem(eq)->'manutencao') p where p->>'codigo'='HML-CICLO';
+  perform public.registrar_resultado_manutencao(eq,ocorrencia_ciclo,gen_random_uuid(),2,'recuperado','HML recuperados');
+  saldo_ciclo:=public.saldos_por_condicao(eq)->(ciclo::text);
+  assert saldo_ciclo->>'apto_livre'='13' and saldo_ciclo->>'avaliacao'='2';
+  perform public.registrar_resultado_manutencao(eq,ocorrencia_ciclo,gen_random_uuid(),2,'inservivel','HML inservíveis');
+  perform public.registrar_perda_documentada(eq,gen_random_uuid(),item_ciclo,2,'HML-DIEX-CICLO','JVBERi0xLjQK','HML perda');
+  saldo_ciclo:=public.saldos_por_condicao(eq)->(ciclo::text);
+  assert saldo_ciclo->>'cautelado'='0' and saldo_ciclo->>'inservivel'='2' and saldo_ciclo->>'perdido'='2';
+  assert public.documento_cautela(eq,cautela_ciclo)->>'situacao'='finalizada';
+  assert exists(select 1 from jsonb_array_elements(public.consultar_material_carga(eq)->'materiais') m
+    where m->>'id'=ciclo::text and m->>'carga'='20' and m->>'fisico'='15' and m->>'apto'='13');
+  perform public.lancar_material(eq,ciclo,gen_random_uuid(),'descarga',2,'HML-DESCARGA','HML regularização da perda');
+  assert exists(select 1 from jsonb_array_elements(public.consultar_material_carga(eq)->'materiais') m
+    where m->>'id'=ciclo::text and m->>'carga'='18' and m->>'fisico'='15' and m->>'apto'='13');
+  assert exists(select 1 from public.consultar_auditoria_equipagem(eq) where tabela='material_carga' and acao='INSERT');
   begin
     perform public.consultar_acervo(outra,acervo);
     raise exception 'Acervo fora da equipagem ficou acessível';
@@ -131,6 +192,12 @@ begin
   exception when insufficient_privilege then null;
   end;
   assert exists(select 1 from public.consultar_acervo(eq,acervo));
+  assert public.acervo_anexo(eq,acervo,true)->>'base64'='JVBERi0xLjQK';
+  begin
+    perform public.acervo_anexar(eq,acervo,'application/pdf','JVBERi0xLjQK');
+    raise exception 'Operador alterou anexo administrativo';
+  exception when insufficient_privilege then null;
+  end;
   begin
     perform public.baixar_diex(eq,perda);
     raise exception 'Operador abriu DIEx administrativo';
@@ -145,6 +212,21 @@ begin
   select dados_documento into documento from gestao.cautelas where id=cautela;
   assert documento->'participantes'->'autorizador'->>'nome_completo'='HML Cadastro Original';
   assert (select count(*) from gestao.auditoria where tabela='militares' and depois->>'id'=id_militar::text)=2;
+  assert exists(select 1 from public.consultar_auditoria_geral('anexos_acervo') where tabela='anexos_acervo');
+  assert not exists(select 1 from gestao.auditoria where tabela='anexos_acervo'
+    and depois->>'registro_id'=acervo::text and depois ? 'conteudo');
+  assert not exists(select 1 from pg_proc where pronamespace='public'::regnamespace and proname='transferir_administrador_geral');
+  begin
+    perform gestao.transferir_administrador_geral(geral);
+    raise exception 'Autotransferência aceita';
+  exception when insufficient_privilege then null;
+  end;
+  perform gestao.transferir_administrador_geral(admin);
+  assert not public.meu_acesso_administrativo();
+  perform set_config('request.jwt.claims',jsonb_build_object('sub',admin,'role','authenticated')::text,true);
+  assert public.meu_acesso_administrativo();
+  perform gestao.transferir_administrador_geral(geral);
+  assert (select usuario_id from gestao.administrador_geral)=geral;
 end;
 $$;
 rollback;

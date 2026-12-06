@@ -12,7 +12,8 @@
 <section id="selecao" hidden><label>Equipagem <select id="equipagem"></select></label></section>
 <section id="saldos" hidden>
 <h2>Saldos de materiais ativos</h2>
-<div class="table-scroll"><table>
+<p class="orientacao-tabela">Em telas estreitas, deslize ou use as setas para ver todas as condições.</p>
+<div class="table-scroll" tabindex="0" role="region" aria-label="Saldos de materiais por condição"><table>
 <thead><tr><th>Código</th><th>Material</th><th>Modelo</th><th>Carga oficial</th><th>Inventário físico</th><th>Apto livre</th><th>Cautelado</th><th>Em avaliação</th><th>Em manutenção</th><th>Inservível</th><th>Perdido</th></tr></thead>
 <tbody id="materiais"></tbody>
 </table></div>

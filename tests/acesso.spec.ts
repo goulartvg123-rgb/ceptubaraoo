@@ -106,13 +106,37 @@ test('operador consulta saldos e carrega Bailey pela rota protegida', async ({ p
   if (privados) {
     await frame.getByRole('button', { name: 'Capacidade Operacional' }).first().click();
     await expect(frame.locator('#v12-result')).not.toBeEmpty();
+    if (process.env.CEP_BAILEY_REGRESSAO) {
+      const caso = JSON.parse(await readFile(process.env.CEP_BAILEY_REGRESSAO, 'utf8'));
+      const camposDivergentes = await frame.locator('body').evaluate((_body, caso) => {
+        const calculado = (window as any).BaileyCalculate(V12, caso.saldos, caso.cenario).result;
+        return Object.keys(caso.esperados).filter(celula => calculado[celula] !== caso.esperados[celula]);
+      }, caso);
+      expect(camposDivergentes).toEqual([]);
+    }
     await frame.locator('#m-model').selectOption('M2');
     await page.route('**/privado/mapa-bailey', route => route.fulfill({
       json: [{ codigo: 'HML', linha: 9, modelo: 'M2' }],
     }));
+    const estadoAnterior = await page.evaluate(() => localStorage.getItem('pontes-v3'));
+    await frame.locator('body').evaluate(() => {
+      const w = window as any;
+      const motorOriginal = w.BaileyCalculate;
+      w.hmlEntradas = [];
+      w.BaileyCalculate = (workbook, snapshot, scenario) => {
+        if (snapshot.dataset?.startsWith('supabase-bailey-')) {
+          w.hmlEntradas.push({ disponivel: snapshot.groups['bailey-9|M2'].pool.available, scenario });
+        }
+        return motorOriginal(workbook, snapshot, scenario);
+      };
+    });
     await page.getByRole('button', { name: 'Comparar capacidades com saldo Supabase' }).click();
     await expect(page.getByRole('heading', { name: 'Capacidade de Referência', exact: true })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Capacidade Operacional Imediata', exact: true })).toBeVisible();
+    const entradas = await frame.locator('body').evaluate(() => (window as any).hmlEntradas);
+    expect(entradas.map(e => e.disponivel)).toEqual([20, 15]);
+    expect(entradas[0].scenario).toEqual(entradas[1].scenario);
+    expect(await page.evaluate(() => localStorage.getItem('pontes-v3'))).toBe(estadoAnterior);
   } else {
     await expect(frame.getByRole('heading', { name: 'Calculadora de teste' })).toBeVisible();
   }
@@ -349,4 +373,58 @@ test('administrador baixa o DIEx pela cautela', async ({ page }) => {
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Baixar DIEx HML-DIEX' }).click();
   expect((await download).suggestedFilename()).toBe('DIEx-p-1.pdf');
+});
+
+test('conferência reenviada após perda da resposta conserva a chave de idempotência', async ({ page }) => {
+  const ids: string[] = [];
+  await page.route(base + '/rest/v1/rpc/consultar_material_carga', route => route.fulfill({
+    json: { materiais: [{ id: 'peca-hml', codigo: 'HML', nome: 'Peça de ensaio', carga: 10 }], conferencias: [] },
+  }));
+  await page.route(base + '/rest/v1/rpc/registrar_conferencia_fisica', async route => {
+    const payload = route.request().postDataJSON();
+    ids.push(payload.p_id);
+    if (ids.length === 1) await route.abort('connectionreset');
+    else await route.fulfill({ json: payload.p_id });
+  });
+  await simularSessao(page, 'operador');
+  await page.getByRole('link', { name: 'Material-carga e conferências' }).click();
+  await page.getByRole('spinbutton', { name: 'HML · Peça de ensaio' }).fill('8');
+  const registrar = page.getByRole('button', { name: 'Registrar conferência' });
+  await registrar.click();
+  await expect(registrar).toBeEnabled();
+  await registrar.click();
+  await expect(page.getByText('Conferência registrada.', { exact: true })).toBeVisible();
+  expect(ids).toHaveLength(2);
+  expect(ids[0]).toBe(ids[1]);
+});
+
+test('acervo permite baixar anexo privado de um registro autorizado', async ({ page }) => {
+  await page.route(base + '/rest/v1/rpc/consultar_acervo', route => route.fulfill({
+    json: [{ id: 'anexo-hml', titulo: 'Registro HML', tipo: 'documento', referencia: 'HML' }],
+  }));
+  await page.route(base + '/rest/v1/rpc/acervo_anexo', route => route.fulfill({
+    json: { tipo: 'application/pdf', base64: route.request().postDataJSON().p_conteudo ? 'JVBERi0xLjQK' : null },
+  }));
+  await simularSessao(page, 'operador');
+  await page.getByRole('link', { name: 'Acervo e missões' }).click();
+  await page.getByText('Anexo privado', { exact: true }).click();
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Baixar anexo' }).click();
+  expect((await download).suggestedFilename()).toBe('Acervo-anexo-hml.pdf');
+});
+
+test('Administrador Geral tem consulta filtrada à auditoria', async ({ page }) => {
+  await page.route(base + '/rest/v1/rpc/listar_usuarios_administracao', route => route.fulfill({ json: [] }));
+  await page.route(base + '/rest/v1/rpc/listar_solicitacoes_administracao', route => route.fulfill({ json: [] }));
+  await page.route(base + '/rest/v1/rpc/consultar_auditoria_geral', route => {
+    const tabela = route.request().postDataJSON().p_tabela;
+    return route.fulfill({ json: tabela === 'perdas_material' ? [
+      { tabela, acao: 'INSERT', ator: null, ocorrido_em: '2026-12-06T12:00:00Z' },
+    ] : [] });
+  });
+  await simularSessao(page, 'visitante', true);
+  await page.getByRole('link', { name: 'Administração' }).click();
+  await page.getByText('Auditoria geral', { exact: true }).click();
+  await page.getByRole('combobox', { name: 'Tipo de registro' }).selectOption('perdas_material');
+  await expect(page.getByRole('row', { name: /perdas_material INSERT Sistema/ })).toBeVisible();
 });

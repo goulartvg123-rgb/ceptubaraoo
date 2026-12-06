@@ -139,3 +139,7 @@ O documento imprimível é um relatório de conferência, sujeito à validação
 ### Consulta privada de DIEx
 
 A migração `20261206122747` permite consultar as perdas no documento da cautela e descarregar o PDF por autorização da equipagem ou Administração Geral. O servidor confere a equipagem real do anexo antes de retornar seu conteúdo. O teste SQL transacional passou para leitura autorizada e bloqueio de operador e de administrador fora da equipagem. A suíte Playwright passou 19 cenários e confirmou o download pela interface com resposta simulada.
+
+## Missão 03 · Homologação técnica
+
+O [relatório da Missão 03](docs/HOMOLOGACAO-MISSAO03.md) reúne a matriz de permissões, classificações, resultados do ciclo de material, capturas, impressão provisória, diagnóstico de segurança e roteiro de implantação. O servidor privado requer uma sessão Bailey ainda ativa. O acervo aceita anexo privado PDF, JPEG ou PNG por registro. A prévia de inventário aceita o catálogo atual como segundo arquivo e produz um hash de lote sem gravação. A planilha e o motor original permanecem no acervo privado.

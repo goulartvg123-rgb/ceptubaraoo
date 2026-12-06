@@ -19,7 +19,7 @@ const privateFiles = {
 };
 
 async function autorizarBailey(authorization) {
-  const response = await fetch(supabase + '/rest/v1/rpc/contexto_equipagens', {
+  const response = await fetch(supabase + '/rest/v1/rpc/autorizar_arquivo_bailey', {
     method: 'POST',
     headers: { apikey, Authorization: authorization, 'Content-Type': 'application/json' },
     body: '{}',
@@ -27,9 +27,7 @@ async function autorizarBailey(authorization) {
   });
   if ([401, 403].includes(response.status)) return response.status;
   if (!response.ok) throw new Error('Falha ao consultar autorização');
-  const { geral, equipagens } = await response.json();
-  return geral || equipagens.some(e => e.codigo === 'bailey' && ['administrador', 'operador'].includes(e.papel))
-    ? 200 : 403;
+  return (await response.json()) === true ? 200 : 403;
 }
 
 export function servidor({ privateDir = process.env.CEP_PRIVATE_DIR, autorizar = autorizarBailey } = {}) {
@@ -37,6 +35,7 @@ export function servidor({ privateDir = process.env.CEP_PRIVATE_DIR, autorizar =
     response.setHeader('Cache-Control', 'no-store');
     response.setHeader('X-Content-Type-Options', 'nosniff');
     response.setHeader('Referrer-Policy', 'no-referrer');
+    response.setHeader('X-Frame-Options', 'SAMEORIGIN');
     const responder = (status, body = '') => {
       response.statusCode = status;
       response.end(request.method === 'HEAD' ? undefined : body);
@@ -52,7 +51,9 @@ export function servidor({ privateDir = process.env.CEP_PRIVATE_DIR, autorizar =
         if (!privateDir) return responder(503);
         const [filename, contentType] = privateFiles[path];
         const content = await readFile(join(privateDir, filename));
+        response.setHeader('Vary', 'Authorization');
         response.setHeader('Content-Type', contentType);
+        response.setHeader('Content-Disposition', 'attachment; filename="' + filename + '"');
         return responder(200, content);
       } catch {
         return responder(503);

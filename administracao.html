@@ -37,6 +37,19 @@
 <button type="submit">Vincular militar à conta</button>
 </form>
 </details>
+<details id="auditoria-geral">
+<summary>Auditoria geral</summary>
+<label>Tipo de registro <select id="filtro-auditoria">
+<option value="">Todos</option><option value="permissoes">Permissões</option>
+<option value="material_carga">Carga oficial</option><option value="movimentos_material">Movimentos</option>
+<option value="conferencias">Conferências</option><option value="cautelas">Cautelas</option>
+<option value="perdas_material">Perdas</option><option value="anexos_acervo">Anexos do acervo</option>
+</select></label>
+<p id="estado-auditoria" role="status"></p>
+<div class="table-scroll"><table aria-label="Últimos eventos de auditoria">
+<thead><tr><th>Data</th><th>Registro</th><th>Operação</th><th>Conta</th></tr></thead>
+<tbody id="eventos-auditoria"></tbody></table></div>
+</details>
 </section>
 <section id="gestao-acessos" hidden>
 <h2>Solicitações de acesso</h2>
