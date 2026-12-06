@@ -196,6 +196,8 @@ CEP.rpc('contexto_equipagens').then(({ geral, equipagens }) => {
     return;
   }
   equipagem.replaceChildren(...permitidas.map(e => new Option(e.nome, e.id)));
+  CEPNavegacao.equipagem(equipagem);
+  CEPNavegacao.mostrar(equipagem);
   el('escopo').hidden = false;
   return carregar();
 }).catch(error => { statusCautelas.textContent = error.message; });

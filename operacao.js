@@ -158,6 +158,8 @@ CEP.rpc('contexto_equipagens').then(({ geral, equipagens }) => {
   }
 
   seletor.replaceChildren(...permitidas.map(e => new Option(e.nome, e.id)));
+  CEPNavegacao.equipagem(seletor);
+  CEPNavegacao.mostrar(seletor);
   document.getElementById('selecao').hidden = false;
   atualizarHistorico = () => carregar(geral, permitidas);
   seletor.addEventListener('change', () => {

@@ -146,6 +146,8 @@ CEP.rpc('contexto_equipagens').then(({ geral, equipagens }) => {
     return;
   }
   eq.replaceChildren(...permitidas.map(e => new Option(e.nome, e.id)));
+  CEPNavegacao.equipagem(eq);
+  CEPNavegacao.mostrar(eq);
   el('filtros').hidden = false;
   return carregar();
 }).catch(error => { statusPreventiva.textContent = error.message; });

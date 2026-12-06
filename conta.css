@@ -29,3 +29,7 @@ summary{cursor:pointer;margin-block:8px;font-weight:600}
 .orientacao-tabela{font-size:.875rem}
 @media(min-width:1050px){.orientacao-tabela{display:none}}
 @media print{.orientacao-tabela{display:none}}
+.navegacao-piloto{display:flex;flex-wrap:wrap;gap:.4rem 1rem;margin-block:1rem}
+.navegacao-piloto [aria-current="page"]{font-weight:700}
+.material-identificado{outline:2px solid #315e47;outline-offset:-2px}
+#saida-qr img{display:block;max-width:100%;height:auto;margin:1rem 0}

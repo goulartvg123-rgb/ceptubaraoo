@@ -1,6 +1,6 @@
 const CEP = (() => {
-  const base = 'https://motfcjpncjqrkdwvxihw.supabase.co';
-  const apikey = 'sb_publishable_mgfOXdvaWZVx8eEEXGlHVg_tr0PG3dl';
+  const base = globalThis.CEP_CONFIG?.url || 'https://motfcjpncjqrkdwvxihw.supabase.co';
+  const apikey = globalThis.CEP_CONFIG?.chavePublicavel || 'sb_publishable_mgfOXdvaWZVx8eEEXGlHVg_tr0PG3dl';
   const storageKey = 'cep_supabase_session';
 
   async function request(path, body, token) {

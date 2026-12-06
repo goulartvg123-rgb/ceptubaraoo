@@ -4,13 +4,19 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
-const supabase = 'https://motfcjpncjqrkdwvxihw.supabase.co';
-const apikey = 'sb_publishable_mgfOXdvaWZVx8eEEXGlHVg_tr0PG3dl';
+const supabase = process.env.CEP_SUPABASE_URL || 'https://motfcjpncjqrkdwvxihw.supabase.co';
+const apikey = process.env.CEP_SUPABASE_PUBLISHABLE_KEY || 'sb_publishable_mgfOXdvaWZVx8eEEXGlHVg_tr0PG3dl';
+if (!/^sb_publishable_[A-Za-z0-9_-]+$/.test(apikey)) throw new Error('Configure apenas a chave publicável do Supabase.');
+const urlSupabase = new URL(supabase);
+if (urlSupabase.protocol !== 'https:' || urlSupabase.username || urlSupabase.password ||
+    urlSupabase.pathname !== '/' || urlSupabase.search || urlSupabase.hash) {
+  throw new Error('Configure a origem HTTPS do Supabase.');
+}
 const publicFiles = new Set([
   'index.html', 'entrada.html', 'visitante.html', 'acesso.html', 'administracao.html',
   'materiais.html', 'cautelas.html', 'operacao.html', 'solicitacoes.html',
   'conta.css', 'sessao.js', 'menu-conta.js', 'administracao.js', 'materiais.js',
-  'cautelas.js', 'operacao.js', 'solicitacoes.js', 'bailey-integracao.js', 'preventiva.html', 'preventiva.js', 'acervo.html', 'acervo.js', 'qrcode.js',
+  'navegacao-piloto.js', 'identificacao.html', 'identificacao.js', 'cautelas.js', 'operacao.js', 'solicitacoes.js', 'bailey-integracao.js', 'preventiva.html', 'preventiva.js', 'acervo.html', 'acervo.js', 'qrcode.js',
 ]);
 const privateFiles = {
   '/privado/mapa-bailey': ['mapa-bailey.json', 'application/json'],
@@ -19,7 +25,7 @@ const privateFiles = {
 };
 
 async function autorizarBailey(authorization) {
-  const response = await fetch(supabase + '/rest/v1/rpc/autorizar_arquivo_bailey', {
+  const response = await fetch(urlSupabase.origin + '/rest/v1/rpc/autorizar_arquivo_bailey', {
     method: 'POST',
     headers: { apikey, Authorization: authorization, 'Content-Type': 'application/json' },
     body: '{}',
@@ -32,6 +38,11 @@ async function autorizarBailey(authorization) {
 
 export function servidor({ privateDir = process.env.CEP_PRIVATE_DIR, autorizar = autorizarBailey } = {}) {
   return createServer(async (request, response) => {
+    if (process.env.CEP_LOG_REQUESTS === '1') {
+      response.once('finish', () => {
+        if (response.statusCode >= 500) console.error(JSON.stringify({ evento: 'resposta_servidor', status: response.statusCode }));
+      });
+    }
     response.setHeader('Cache-Control', 'no-store');
     response.setHeader('X-Content-Type-Options', 'nosniff');
     response.setHeader('Referrer-Policy', 'no-referrer');
@@ -42,6 +53,10 @@ export function servidor({ privateDir = process.env.CEP_PRIVATE_DIR, autorizar =
     };
     if (!['GET', 'HEAD'].includes(request.method)) return responder(405);
     const path = request.url.split('?')[0];
+    if (path === '/saude') {
+      response.setHeader('Content-Type', 'application/json; charset=utf-8');
+      return responder(200, '{"status":"ok"}');
+    }
     if (Object.hasOwn(privateFiles, path)) {
       const authorization = request.headers.authorization;
       if (!authorization || !/^Bearer [\w.-]+$/.test(authorization)) return responder(401);
@@ -64,7 +79,12 @@ export function servidor({ privateDir = process.env.CEP_PRIVATE_DIR, autorizar =
     const contentType = filename.endsWith('.js') ? 'text/javascript' : filename.endsWith('.css') ? 'text/css' : 'text/html';
     response.setHeader('Content-Type', contentType + '; charset=utf-8');
     try {
-      return responder(200, await readFile(join(root, filename === 'qrcode.js' ? 'node_modules/qrcode-generator/dist/qrcode.js' : filename)));
+      const conteudo = await readFile(join(root, filename === 'qrcode.js' ? 'node_modules/qrcode-generator/dist/qrcode.js' : filename));
+      if (filename === 'sessao.js') {
+        const config = JSON.stringify({ url: urlSupabase.origin, chavePublicavel: apikey });
+        return responder(200, 'globalThis.CEP_CONFIG = ' + config + ';\n' + conteudo.toString('utf8'));
+      }
+      return responder(200, conteudo);
     } catch {
       return responder(404);
     }

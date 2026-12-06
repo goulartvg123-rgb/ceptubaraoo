@@ -8,6 +8,7 @@ document.getElementById('menu-sair').addEventListener('click', async () => {
 });
 
 let equipagemBailey;
+let podeExportarLegado = false;
 async function carregarConta() {
   try {
     await CEP.user();
@@ -15,11 +16,27 @@ async function carregarConta() {
     const { geral, equipagens } = await CEP.rpc('contexto_equipagens');
     equipagemBailey = equipagens.find(e => e.codigo === 'bailey' && (geral || ['administrador', 'operador'].includes(e.papel)));
     if (equipagemBailey) {
+      podeExportarLegado = geral || equipagemBailey.papel === 'administrador';
       document.getElementById('abrir-bailey').hidden = false;
     }
     document.getElementById('menu-solicitacoes').hidden = !equipagens.length;
     document.getElementById('menu-administracao').hidden =
       !geral && !equipagens.some(equipagem => equipagem.papel === 'administrador');
+    document.getElementById('menu-qr').hidden = document.getElementById('menu-administracao').hidden;
+    const qrPendente = sessionStorage.getItem('cep_identificacao_pendente');
+    if (qrPendente) {
+      const parametros = new URLSearchParams(qrPendente);
+      const autorizada = equipagens.some(e => e.id === parametros.get('equipagem') &&
+        (geral || ['administrador', 'operador'].includes(e.papel)));
+      if (autorizada) {
+        const link = document.getElementById('retomar-identificacao');
+        const destino = new URL('./identificacao.html', location.href);
+        destino.search = parametros.toString();
+        link.href = destino.href;
+        link.hidden = false;
+        link.addEventListener('click', () => sessionStorage.removeItem('cep_identificacao_pendente'), { once: true });
+      }
+    }
     const operacaoAutorizada = geral || equipagens.some(e => ['administrador', 'operador'].includes(e.papel));
     document.getElementById('menu-materiais').hidden = !operacaoAutorizada;
     document.getElementById('menu-cautelas').hidden = !operacaoAutorizada;
@@ -72,6 +89,7 @@ document.getElementById('abrir-bailey').addEventListener('click', async event =>
     motor.hidden = false;
     document.getElementById('aviso-legado').hidden = false;
     document.getElementById('baixar-bailey').hidden = false;
+    document.getElementById('exportar-legado').hidden = !podeExportarLegado;
     document.getElementById('comparar-bailey').hidden = false;
     statusBailey.textContent = '';
   } catch (error) {
@@ -107,13 +125,12 @@ document.getElementById('comparar-bailey').addEventListener('click', async event
       CEP.rpc('consultar_material_carga', { p_equipagem: equipagemBailey.id }),
       CEP.arquivo('./privado/mapa-bailey'),
     ]);
-    const { referencia, imediata, selecao } = janela.calcularCapacidadeSupabase(materiais, await respostaMapa.json());
+    const { referencia, imediata, selecao, usaSaldoPresumido } = janela.calcularCapacidadeSupabase(materiais, await respostaMapa.json());
     const titulo = document.createElement('h2');
     titulo.textContent = 'Capacidade de referência e imediata';
     const contexto = document.createElement('p');
     contexto.textContent = [selecao.model, selecao.config, selecao.span + ' pés', 'Classe desejada ' + selecao.desired].join(' · ');
     comparacao.replaceChildren(titulo, contexto);
-    const usaSaldoPresumido = materiais.some(m => m.saldo_inicial_presumido);
     if (usaSaldoPresumido) {
       const aviso = document.createElement('p');
       aviso.textContent = 'Estimativa provisória: o saldo operacional inclui material de origem presumida.';
@@ -130,6 +147,39 @@ document.getElementById('comparar-bailey').addEventListener('click', async event
     statusBailey.textContent = '';
   } catch (error) {
     statusBailey.textContent = error.message;
+  } finally {
+    botao.disabled = false;
+  }
+});
+
+document.getElementById('exportar-legado').addEventListener('click', async event => {
+  const botao = event.currentTarget;
+  botao.disabled = true;
+  try {
+    const { geral, equipagens } = await CEP.rpc('contexto_equipagens');
+    if (!geral && !equipagens.some(e => e.codigo === 'bailey' && e.papel === 'administrador')) {
+      throw new Error('A exportação requer acesso administrativo à Bailey.');
+    }
+    const contexto = motor.contentWindow;
+    if (!contexto.BaileyStore) throw new Error('Aguarde o carregamento do motor Bailey.');
+    await contexto.BaileyStore.ready;
+    const chaves = ['pontes-v3', 'bailey-manutencao-metas-v1', 'bailey-stock-v12-v1', 'bailey.saved-capacity.v1'];
+    const dados = {
+      versao: 1,
+      origem: 'Arquivo local legado — para revisão, sem valor de registro oficial',
+      exportado_em: new Date().toISOString(),
+      armazenamento_local: Object.fromEntries(chaves.map(chave => [chave, contexto.localStorage.getItem(chave)])),
+      estado_bailey: contexto.BaileyStore.get(),
+    };
+    const url = URL.createObjectURL(new Blob([JSON.stringify(dados, null, 2)], { type: 'application/json' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'bailey-registros-locais.json';
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    statusBailey.textContent = 'Arquivo local exportado para revisão.';
+  } catch (erro) {
+    statusBailey.textContent = erro.message;
   } finally {
     botao.disabled = false;
   }

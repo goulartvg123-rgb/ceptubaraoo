@@ -107,6 +107,8 @@ CEP.rpc('contexto_equipagens').then(async ({ geral, equipagens }) => {
     el('todos').hidden = false;
     return;
   }
+  CEPNavegacao.equipagem(eq);
+  CEPNavegacao.mostrar(eq);
   el('selecao').hidden = false;
   statusAcervo.textContent = await carregar();
  }).catch(error => {

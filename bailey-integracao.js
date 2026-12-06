@@ -43,7 +43,28 @@ window.calcularCapacidadeSupabase = (materiais, mapa) => {
 
   return {
     selecao,
+    usaSaldoPresumido: mapa.some(({ codigo, modelo }) =>
+      modelo === selecao.model && porCodigo.get(codigo).saldo_inicial_presumido && porCodigo.get(codigo).apto > 0),
     referencia: BaileyCalculate(V12, referencia, selecao).result,
     imediata: BaileyCalculate(V12, imediata, selecao).result,
   };
 };
+
+// No piloto, a edição operacional fica nos módulos integrados. A simulação
+// continua a usar o formulário e o motor originais da página de capacidade.
+if (typeof render === 'function' && typeof navigate === 'function' && typeof V12 !== 'undefined') {
+  const renderMotor = render;
+  const navegarMotor = navigate;
+  render = function () {
+    page = 4;
+    renderMotor();
+    const nav = document.getElementById('nav');
+    if (nav) {
+      const linksOperacionais = [...nav.querySelectorAll('button')];
+      nav.replaceChildren(...linksOperacionais.filter(botao => botao.getAttribute('onclick') === 'navigate(4)'));
+    }
+    document.querySelector('[onclick="saveCapacityForDisplay()"]')?.remove();
+  };
+  navigate = () => navegarMotor(4);
+  navigate();
+}

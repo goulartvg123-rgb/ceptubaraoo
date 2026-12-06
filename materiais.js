@@ -97,6 +97,16 @@ async function consultar() {
       : m.nome, m.modelo, m.carga, m.fisico, m.apto,
       ...estadosSaldo.map(estado => condicoes[m.id]?.[estado] ?? 0)]), 11, 'Nenhum material ativo.');
     preencher('conferencias', conferencias.map(c => [c.tipo, c.estado, data(c.criado_em), data(c.finalizado_em)]), 4, 'Nenhuma conferência registrada.');
+    const materialSolicitado = new URL(location.href).searchParams.get('material');
+    if (materialSolicitado) {
+      const indice = materiais.findIndex(m => m.id === materialSolicitado);
+      const linha = el('materiais').rows[indice];
+      if (linha) {
+        linha.classList.add('material-identificado');
+        linha.tabIndex = -1;
+        linha.focus();
+      }
+    }
     carregarContagens(materiais);
     selecaoMaterial.replaceChildren(...materiais.map(m => new Option(m.codigo + ' · ' + m.nome, m.id)));
     el('gestao-carga').hidden = !administrativas.has(seletor.value);
@@ -177,6 +187,8 @@ CEP.rpc('contexto_equipagens').then(({ geral, equipagens }) => {
     return;
   }
   seletor.replaceChildren(...permitidas.map(e => new Option(e.nome, e.id)));
+  CEPNavegacao.equipagem(seletor);
+  CEPNavegacao.mostrar(seletor);
   el('selecao').hidden = false;
   return consultar();
 }).catch(error => { statusMateriais.textContent = error.message; });

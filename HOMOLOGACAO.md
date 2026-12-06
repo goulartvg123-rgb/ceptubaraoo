@@ -151,3 +151,7 @@ Em **Material-carga e conferências**, a administração escolhe a equipagem, ab
 A carga documental é gravada como carga oficial. O mesmo quantitativo entra no saldo operacional como apto presumido, com movimentação identificada e conferência pendente. Operadores podem registrar ocorrências, devoluções e conferências conforme seu escopo. Uma ocorrência retira unidades do saldo apto assim que registrada. A conferência física registra a quantidade e as divergências. A origem presumida continua indicada, pois a conferência de quantidade não atesta a condição de uso. O Bailey identifica o comparativo que usa saldo de origem presumida como estimativa.
 
 A planilha privada disponível contém a aba `Carga_NOV26` do motor Bailey. Nenhuma linha foi importada a partir dela sem confirmação de que é o documento-base autorizado. Não colocar os arquivos do inventário no GitHub.
+
+## Missão 04 · preparação do piloto
+
+O [relatório da Missão 04](docs/HOMOLOGACAO-MISSAO04.md) registra a navegação unificada, o destino do legado, a prévia privada Bailey, as disputas de saldo verificadas no Supabase, a preparação do contêiner e as decisões pendentes. A carga oficial ainda depende de aprovação do recorte e resolução das divergências. O motor v12 segue como simulador e comparador; nenhum histórico de capacidade real foi ativado.

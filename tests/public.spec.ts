@@ -56,3 +56,9 @@ test('servidor valida a autorização antes de ler a versão privada', async ({ 
     await rm(diretorio, { recursive: true, force: true });
   }
 });
+
+test('saúde do servidor responde sem autenticação e sem detalhes do acervo', async ({ request }) => {
+  const resposta = await request.get('./saude');
+  expect(resposta.status()).toBe(200);
+  expect(await resposta.json()).toEqual({ status: 'ok' });
+});

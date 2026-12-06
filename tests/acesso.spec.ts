@@ -453,3 +453,66 @@ test('lote documental aparece como presumido e pendente de conferência', async 
   await page.getByRole('button', { name: 'Lançar lote presumido' }).click();
   await expect(page.getByText(/Componente · Apto presumido · conferência pendente/)).toBeVisible();
 });
+
+test('navegação preserva a equipagem escolhida em outro módulo', async ({ page }) => {
+  const segunda = { id: 'hml-bote', nome: 'Bote HML', codigo: 'bote', papel: 'operador' };
+  await simularSessao(page, 'operador');
+  await page.route(base + '/rest/v1/rpc/contexto_equipagens', route => route.fulfill({
+    json: { geral: false, equipagens: [{ ...equipagem, papel: 'operador' }, segunda] },
+  }));
+  await page.route(base + '/rest/v1/rpc/consultar_material_carga', route => route.fulfill({
+    json: { materiais: [], conferencias: [] },
+  }));
+  await page.route(base + '/rest/v1/rpc/consultar_preventiva', route => {
+    expect(route.request().postDataJSON().p_equipagem).toBe(segunda.id);
+    return route.fulfill({ json: { administracao: false, materiais: [], agenda: [], bloqueios: [], execucoes: [], metas: [] } });
+  });
+  await page.getByRole('link', { name: 'Material-carga e conferências' }).click();
+  await page.getByRole('combobox', { name: 'Equipagem', exact: true }).selectOption(segunda.id);
+  await page.getByRole('navigation', { name: 'Módulos' }).getByRole('link', { name: 'Manutenção', exact: true }).click();
+  await expect(page.getByRole('combobox', { name: 'Equipagem', exact: true })).toHaveValue(segunda.id);
+});
+
+test('QR administrativo usa identidade fixa e leitura bloqueia outra equipagem', async ({ page }) => {
+  const id = '00000000-0000-4000-8000-000000000011';
+  const mat = '00000000-0000-4000-8000-000000000022';
+  await simularSessao(page, 'administrador');
+  await page.route(base + '/rest/v1/rpc/contexto_equipagens', route => route.fulfill({
+    json: { geral: false, equipagens: [{ ...equipagem, id, papel: 'administrador' }] },
+  }));
+  await page.route(base + '/rest/v1/rpc/consultar_material_carga', route => route.fulfill({
+    json: { materiais: [{ id: mat, nome: 'Componente HML', codigo: 'HML-01', carga: 50 }], conferencias: [] },
+  }));
+  await page.getByRole('link', { name: 'Gerar QR de identificação' }).click();
+  await page.getByRole('combobox', { name: 'Módulo', exact: true }).selectOption('materiais');
+  await page.getByRole('combobox', { name: 'Material do cadastro' }).selectOption(mat);
+  await page.getByRole('button', { name: 'Gerar QR', exact: true }).click();
+  await expect(page.getByRole('img', { name: /QR para/ })).toBeVisible();
+  const link = page.getByRole('link', { name: 'Abrir identificação' });
+  const url = new URL((await link.getAttribute('href'))!);
+  expect([...url.searchParams.keys()]).toEqual(['equipagem', 'modulo', 'material']);
+  await link.click();
+  await expect(page.getByText('HML-01 · Componente HML')).toBeVisible();
+  url.searchParams.set('equipagem', '00000000-0000-4000-8000-000000000033');
+  await page.goto(url.href);
+  await expect(page.getByText('Identificação inválida ou sem acesso à equipagem.')).toBeVisible();
+  await expect(page.getByText('HML-01 · Componente HML')).toHaveCount(0);
+});
+
+test('exportação administrativa preserva dados locais sem enviá-los ao Supabase', async ({ page }) => {
+  await page.route('**/privado/bailey', route => route.fulfill({
+    contentType: 'text/html',
+    body: '<!doctype html><title>HML</title><script>window.BaileyStore={ready:Promise.resolve(),get:()=>({lote:"HML"})}</script><h1>Acervo de ensaio</h1>',
+  }));
+  await simularSessao(page, 'administrador');
+  await page.evaluate(() => localStorage.setItem('pontes-v3', '{"notas":["HML"]}'));
+  await page.getByRole('button', { name: 'Capacidade Operacional Bailey' }).click();
+  await expect(page.frameLocator('#motor-bailey').getByRole('heading', { name: 'Acervo de ensaio' })).toBeVisible();
+  const arquivo = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Exportar registros locais do Bailey' }).click();
+  const caminho = await (await arquivo).path();
+  const conteudo = JSON.parse(await readFile(caminho, 'utf8'));
+  expect(conteudo.estado_bailey.lote).toBe('HML');
+  expect(conteudo.armazenamento_local['pontes-v3']).toBe('{"notas":["HML"]}');
+  expect(await page.evaluate(() => localStorage.getItem('pontes-v3'))).toBe('{"notas":["HML"]}');
+});

@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Identificação por QR · CEP Tubarão</title>
+<link rel="stylesheet" href="./conta.css">
+<script src="./sessao.js" defer></script><script src="./qrcode.js" defer></script>
+<script src="./identificacao.js" defer></script>
+</head>
+<body><main>
+<a href="./index.html">Página principal</a>
+<h1>Identificação por QR</h1>
+<p id="estado-identificacao" role="status">Verificando acesso…</p>
+<a id="entrar-identificacao" href="./entrada.html" hidden>Entrar para consultar</a>
+<section id="destino-identificacao" hidden>
+<h2 id="nome-equipagem"></h2>
+<p id="identidade-material"></p>
+<a id="abrir-modulo-identificacao">Abrir módulo</a>
+</section>
+<section id="qr-administrativo" hidden>
+<h2>Gerar QR de identificação</h2>
+<form id="form-qr">
+<label>Equipagem <select name="equipagem"></select></label>
+<label>Módulo <select name="modulo"></select></label>
+<label id="escolha-material" hidden>Material do cadastro <select name="material"></select></label>
+<button type="submit">Gerar QR</button>
+</form>
+<output id="saida-qr" aria-live="polite"></output>
+</section>
+</main></body></html>
