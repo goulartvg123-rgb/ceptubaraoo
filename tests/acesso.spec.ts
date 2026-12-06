@@ -330,3 +330,23 @@ test('acervo diferencia conhecimento prático e gera QR sem incluir o conteúdo'
   await page.getByRole('button', { name: 'Mostrar QR Code' }).click();
   await expect(page.getByRole('img', { name: /QR Code/ })).toHaveAttribute('src', /^data:image\/gif;base64,/);
 });
+
+test('administrador baixa o DIEx pela cautela', async ({ page }) => {
+  await page.route(base + '/rest/v1/rpc/preparar_cautelas', route => route.fulfill({
+    json: { vinculado: true, pode_emitir: false, militares: [], materiais: [], pendencias: [],
+      cautelas: [{ id: 'c-1', finalidade: 'HML', pendente: 1, data: '2026-12-05' }] },
+  }));
+  await page.route(base + '/rest/v1/rpc/documento_cautela', route => route.fulfill({
+    json: { id: 'c-1', finalidade: 'HML', situacao: 'parcial', data: '2026-12-05', itens: [] },
+  }));
+  await page.route(base + '/rest/v1/rpc/consultar_perdas_cautela', route => route.fulfill({
+    json: [{ id: 'p-1', referencia: 'HML-DIEX', quantidade: 1, tem_anexo: true }],
+  }));
+  await page.route(base + '/rest/v1/rpc/baixar_diex', route => route.fulfill({ json: 'JVBERi0xLjQK' }));
+  await simularSessao(page, 'administrador');
+  await page.getByRole('link', { name: 'Cautelas e devoluções' }).click();
+  await page.getByRole('button', { name: 'Abrir documento' }).click();
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Baixar DIEx HML-DIEX' }).click();
+  expect((await download).suggestedFilename()).toBe('DIEx-p-1.pdf');
+});

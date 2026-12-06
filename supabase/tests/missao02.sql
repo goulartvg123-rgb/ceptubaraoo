@@ -90,6 +90,13 @@ begin
   perform public.registrar_perda_documentada(eq,perda,item_cautela,1,'HML-DIEX','JVBERi0xLjQK','HML teste');
   perform public.registrar_perda_documentada(eq,perda,item_cautela,1,'HML-DIEX','JVBERi0xLjQK','HML teste');
   assert public.saldos_por_condicao(eq)->(material::text)->>'perdido'='1';
+  assert public.baixar_diex(eq,perda)='JVBERi0xLjQK';
+  assert exists(select 1 from public.consultar_perdas_cautela(eq,cautela) where id=perda and tem_anexo);
+  begin
+    perform public.baixar_diex(outra,perda);
+    raise exception 'DIEx acessível fora da equipagem';
+  exception when insufficient_privilege then null;
+  end;
   assert public.documento_cautela(eq,cautela)->'itens'->0->>'pendente'='1';
 
   perform public.cadastrar_material(eq,material2,'HML-OUTRO','HML outro',null,5,4,'HML-9','HML teste');
@@ -124,6 +131,11 @@ begin
   exception when insufficient_privilege then null;
   end;
   assert exists(select 1 from public.consultar_acervo(eq,acervo));
+  begin
+    perform public.baixar_diex(eq,perda);
+    raise exception 'Operador abriu DIEx administrativo';
+  exception when insufficient_privilege then null;
+  end;
 
 
 

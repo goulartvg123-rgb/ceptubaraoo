@@ -135,3 +135,7 @@ O documento imprimível é um relatório de conferência, sujeito à validação
 - Os testes SQL da Missão 02 e do fluxo anterior passaram no banco real com rollback. A missão corrigiu uma referência ambígua aos limites do calendário, uma condição de corrida no formulário de militares e seletores Playwright que identificavam mais de um elemento.
 - Os testes anteriores falharam na etapa Playwright da execução `47568308691`. O artefato histórico retornou HTTP 403 no download. A suíte atualizada passou no [GitHub Actions, execução 47647660087](https://github.com/goulartvg123-rgb/ceptubaraoo/actions/runs/47647660087).
 - A conta usada no ensaio real, seu perfil e sua permissão foram removidos pelo roteiro exato em `supabase/tests/limpar_hml_navegador_20261206.sql`, testado primeiro com rollback. Após a limpeza o banco tinha seis equipagens, um Administrador Geral, zero materiais, zero militares e zero contas HML. A auditoria foi mantida.
+
+### Consulta privada de DIEx
+
+A migração `20261206122747` permite consultar as perdas no documento da cautela e descarregar o PDF por autorização da equipagem ou Administração Geral. O servidor confere a equipagem real do anexo antes de retornar seu conteúdo. O teste SQL transacional passou para leitura autorizada e bloqueio de operador e de administrador fora da equipagem. A suíte Playwright passou 19 cenários e confirmou o download pela interface com resposta simulada.

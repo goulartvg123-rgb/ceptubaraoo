@@ -7,6 +7,7 @@ const statusCautelas = el('status');
 const resultado = el('resultado');
 let pendencias = [];
 let administradas = new Set();
+let consultaAdministrativa = new Set();
 const perda = el('registrar-perda');
 const seletorCautela = el('cautela-documento');
 
@@ -62,6 +63,10 @@ el('consultar-cautela').addEventListener('click', async event => {
     }
     conteudo.append(itens);
     el('documento-cautela').hidden = false;
+    if (consultaAdministrativa.has(escopo)) {
+      const perdas = await CEP.rpc('consultar_perdas_cautela', { p_equipagem: escopo, p_cautela: id });
+      if (equipagem.value === escopo && seletorCautela.value === id) mostrarPerdas(conteudo, perdas, escopo);
+    }
   } catch (error) {
     resultado.textContent = error.message;
   } finally {
@@ -186,6 +191,7 @@ receberItem.addEventListener('change', configurarItem);
 devolver.elements.p_condicao.addEventListener('change', atualizarCondicao);
 equipagem.addEventListener('change', () => { resultado.textContent = ''; carregar(); });
 CEP.rpc('contexto_equipagens').then(({ geral, equipagens }) => {
+  consultaAdministrativa = new Set(equipagens.filter(e => geral || e.papel === 'administrador').map(e => e.id));
   administradas = new Set(equipagens.filter(e => e.papel === 'administrador').map(e => e.id));
   const permitidas = equipagens.filter(e => geral || ['administrador', 'operador'].includes(e.papel));
   if (!permitidas.length) {
@@ -196,3 +202,40 @@ CEP.rpc('contexto_equipagens').then(({ geral, equipagens }) => {
   el('escopo').hidden = false;
   return carregar();
 }).catch(error => { statusCautelas.textContent = error.message; });
+
+function mostrarPerdas(conteudo, perdas, escopo) {
+  if (!perdas.length) return;
+  const titulo = document.createElement('h3');
+  titulo.textContent = 'Perdas documentadas';
+  const lista = document.createElement('ul');
+  for (const perda of perdas) {
+    const linha = document.createElement('li');
+    linha.textContent = perda.referencia + ' · Quantidade: ' + perda.quantidade;
+    if (perda.tem_anexo) {
+      const botao = document.createElement('button');
+      botao.type = 'button';
+      botao.textContent = 'Baixar DIEx';
+      botao.setAttribute('aria-label', 'Baixar DIEx ' + perda.referencia);
+      botao.addEventListener('click', async () => {
+        botao.disabled = true;
+        try {
+          const arquivo = await CEP.rpc('baixar_diex', { p_equipagem: escopo, p_perda: perda.id });
+          const bytes = Uint8Array.from(atob(arquivo), caractere => caractere.charCodeAt(0));
+          const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
+          const link = document.createElement('a');
+          link.href = url;
+          link.download = 'DIEx-' + perda.id + '.pdf';
+          link.click();
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+        } catch (error) {
+          resultado.textContent = error.message;
+        } finally {
+          botao.disabled = false;
+        }
+      });
+      linha.append(botao);
+    }
+    lista.append(linha);
+  }
+  conteudo.append(titulo, lista);
+}
