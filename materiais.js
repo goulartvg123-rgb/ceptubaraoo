@@ -179,9 +179,9 @@ seletorConferencia.addEventListener('change', async () => {
     if (seletor.value === equipagem && seletorConferencia.value === id) status.textContent = error.message;
   }
 });
-CEP.rpc('contexto_equipagens').then(({ geral, equipagens }) => {
-  administrativas = new Set(equipagens.filter(e => geral || e.papel === 'administrador').map(e => e.id));
-  const permitidas = equipagens.filter(e => geral || ['administrador', 'operador'].includes(e.papel));
+CEP.rpc('contexto_equipagens').then(({ equipagens }) => {
+  administrativas = new Set(equipagens.filter(e => e.papel === 'administrador').map(e => e.id));
+  const permitidas = equipagens.filter(e => ['administrador', 'operador'].includes(e.papel));
   if (!permitidas.length) {
     statusMateriais.textContent = 'Esta conta ainda não tem acesso a materiais.';
     return;

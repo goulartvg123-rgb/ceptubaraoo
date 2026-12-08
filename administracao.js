@@ -75,6 +75,8 @@ async function carregarGeral(equipagens) {
       botao.disabled = false;
     }
   });
+  configurarInstrumentos();
+  configurarEquipagens(equipagens);
   configurarMilitares(usuarios, label);
   configurarAuditoria(usuarios, label);
   el('geral').hidden = false;
@@ -202,4 +204,85 @@ function configurarAuditoria(usuarios, label) {
   }
   painel.addEventListener('toggle', () => { if (painel.open) consultar(); });
   filtro.addEventListener('change', consultar);
+}
+
+function configurarEquipagens(iniciais) {
+  const form = el('configurar-equipagem');
+  const { cadastro, codigo, nome, estado } = form.elements;
+  const botao = form.querySelector('button');
+  const status = el('estado-equipagem');
+  const registros = iniciais.map(e => ({ ...e }));
+  let novoId;
+
+  function listar(id = '') {
+    cadastro.replaceChildren(new Option('Nova equipagem', ''), ...registros.map(e => new Option(e.nome, e.id)));
+    cadastro.value = id;
+  }
+
+  function preencher() {
+    novoId = undefined;
+    const atual = registros.find(e => e.id === cadastro.value);
+    codigo.value = atual?.codigo ?? '';
+    codigo.readOnly = Boolean(atual);
+    nome.value = atual?.nome ?? '';
+    estado.value = atual?.estado ?? 'preparacao';
+  }
+
+  listar();
+  cadastro.addEventListener('change', preencher);
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    const id = cadastro.value || (novoId ??= crypto.randomUUID());
+    const dados = { p_id: id, p_codigo: codigo.value, p_nome: nome.value.trim(), p_estado: estado.value };
+    botao.disabled = cadastro.disabled = codigo.disabled = nome.disabled = estado.disabled = true;
+    try {
+      await CEP.rpc('salvar_equipagem', dados);
+      const existente = registros.findIndex(e => e.id === id);
+      const atualizado = { id, codigo: dados.p_codigo, nome: dados.p_nome, estado: dados.p_estado };
+      if (existente < 0) registros.push(atualizado);
+      else registros[existente] = atualizado;
+      listar(id);
+      preencher();
+      el('equipagens').replaceChildren(...registros.map(e => item([e.nome, e.codigo, e.estado].join(' · '))));
+      const destino = el('equipagem-alvo');
+      const anterior = destino.value;
+      destino.replaceChildren(...registros.map(e => new Option(e.nome, e.id)));
+      destino.value = anterior || id;
+      el('designar').querySelector('button').disabled = !el('usuario-alvo').options.length || !registros.length;
+      status.textContent = 'Equipagem salva.';
+    } catch (erro) {
+      status.textContent = erro.message;
+    } finally {
+      botao.disabled = cadastro.disabled = codigo.disabled = nome.disabled = estado.disabled = false;
+    }
+  });
+}
+
+function configurarInstrumentos() {
+  const arquivos = {
+    'conferencia-bailey': 'bailey-conferencia-privado.xlsx',
+    'validacao-mapa-bailey': 'bailey-mapa-privado.xlsx',
+  };
+  const status = el('estado-instrumentos');
+  for (const botao of document.querySelectorAll('[data-instrumento]')) {
+    botao.addEventListener('click', async () => {
+      const instrumento = botao.dataset.instrumento;
+      botao.disabled = true;
+      status.textContent = 'Preparando download…';
+      try {
+        const resposta = await CEP.arquivo('/privado/' + instrumento);
+        const url = URL.createObjectURL(await resposta.blob());
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = arquivos[instrumento];
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        status.textContent = 'Download solicitado.';
+      } catch (erro) {
+        status.textContent = erro.message;
+      } finally {
+        botao.disabled = false;
+      }
+    });
+  }
 }

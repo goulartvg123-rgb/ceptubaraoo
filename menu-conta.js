@@ -14,20 +14,20 @@ async function carregarConta() {
     await CEP.user();
     document.documentElement.classList.add('sessao-confirmada');
     const { geral, equipagens } = await CEP.rpc('contexto_equipagens');
-    equipagemBailey = equipagens.find(e => e.codigo === 'bailey' && (geral || ['administrador', 'operador'].includes(e.papel)));
+    equipagemBailey = equipagens.find(e => e.codigo === 'bailey' && ['administrador', 'operador'].includes(e.papel));
     if (equipagemBailey) {
-      podeExportarLegado = geral || equipagemBailey.papel === 'administrador';
+      podeExportarLegado = equipagemBailey.papel === 'administrador';
       document.getElementById('abrir-bailey').hidden = false;
     }
     document.getElementById('menu-solicitacoes').hidden = !equipagens.length;
     document.getElementById('menu-administracao').hidden =
       !geral && !equipagens.some(equipagem => equipagem.papel === 'administrador');
-    document.getElementById('menu-qr').hidden = document.getElementById('menu-administracao').hidden;
+    document.getElementById('menu-qr').hidden = !equipagens.some(e => e.papel === 'administrador');
     const qrPendente = sessionStorage.getItem('cep_identificacao_pendente');
     if (qrPendente) {
       const parametros = new URLSearchParams(qrPendente);
       const autorizada = equipagens.some(e => e.id === parametros.get('equipagem') &&
-        (geral || ['administrador', 'operador'].includes(e.papel)));
+        ['administrador', 'operador'].includes(e.papel));
       if (autorizada) {
         const link = document.getElementById('retomar-identificacao');
         const destino = new URL('./identificacao.html', location.href);
@@ -37,7 +37,7 @@ async function carregarConta() {
         link.addEventListener('click', () => sessionStorage.removeItem('cep_identificacao_pendente'), { once: true });
       }
     }
-    const operacaoAutorizada = geral || equipagens.some(e => ['administrador', 'operador'].includes(e.papel));
+    const operacaoAutorizada = equipagens.some(e => ['administrador', 'operador'].includes(e.papel));
     document.getElementById('menu-materiais').hidden = !operacaoAutorizada;
     document.getElementById('menu-cautelas').hidden = !operacaoAutorizada;
     document.getElementById('menu-operacao').hidden = !operacaoAutorizada;
@@ -46,7 +46,7 @@ async function carregarConta() {
     try {
       const retorno = JSON.parse(sessionStorage.getItem('cep_acervo_pendente'));
       const podeAcessar = retorno && equipagens.some(e => e.id === retorno.equipagem &&
-        (geral || ['administrador', 'operador'].includes(e.papel)));
+        ['administrador', 'operador'].includes(e.papel));
       if (podeAcessar && /^[0-9a-f-]{36}$/i.test(retorno.registro)) {
         const url = new URL('./acervo.html', location.href);
         url.searchParams.set('equipagem', retorno.equipagem);
@@ -156,8 +156,8 @@ document.getElementById('exportar-legado').addEventListener('click', async event
   const botao = event.currentTarget;
   botao.disabled = true;
   try {
-    const { geral, equipagens } = await CEP.rpc('contexto_equipagens');
-    if (!geral && !equipagens.some(e => e.codigo === 'bailey' && e.papel === 'administrador')) {
+    const { equipagens } = await CEP.rpc('contexto_equipagens');
+    if (!equipagens.some(e => e.codigo === 'bailey' && e.papel === 'administrador')) {
       throw new Error('A exportação requer acesso administrativo à Bailey.');
     }
     const contexto = motor.contentWindow;

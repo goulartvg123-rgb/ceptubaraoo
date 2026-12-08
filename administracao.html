@@ -10,8 +10,25 @@
 <h1>Administração</h1>
 <p id="status" role="status">Validando sua autorização…</p>
 <section id="geral" hidden>
+<details>
+<summary>Validação privada do piloto Bailey</summary>
+<button type="button" data-instrumento="conferencia-bailey">Baixar conferência do material-carga</button>
+<button type="button" data-instrumento="validacao-mapa-bailey">Baixar validação do mapa Bailey</button>
+<p id="estado-instrumentos" role="status"></p>
+</details>
 <h2>Administrador Geral</h2>
 <h3>Equipagens cadastradas</h3><ul id="equipagens"></ul>
+<details>
+<summary>Cadastrar ou configurar equipagem</summary>
+<form id="configurar-equipagem">
+<label>Cadastro <select name="cadastro"></select></label>
+<label>Código permanente <input name="codigo" pattern="[a-z][a-z0-9_]{0,39}" maxlength="40" required></label>
+<label>Nome da equipagem <input name="nome" maxlength="150" required></label>
+<label>Estado <select name="estado"><option value="preparacao">Preparação</option><option value="validacao">Validação</option><option value="operacional">Operacional</option></select></label>
+<button type="submit">Salvar equipagem</button>
+<p id="estado-equipagem" role="status"></p>
+</form>
+</details>
 <h3>Usuários cadastrados</h3><ul id="usuarios"></ul>
 <form id="designar">
 <h3>Designar administrador de equipagem</h3>

@@ -1,6 +1,6 @@
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
@@ -18,14 +18,17 @@ const publicFiles = new Set([
   'conta.css', 'sessao.js', 'menu-conta.js', 'administracao.js', 'materiais.js',
   'navegacao-piloto.js', 'identificacao.html', 'identificacao.js', 'cautelas.js', 'operacao.js', 'solicitacoes.js', 'bailey-integracao.js', 'preventiva.html', 'preventiva.js', 'acervo.html', 'acervo.js', 'qrcode.js',
 ]);
+const planilha = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 const privateFiles = {
+  '/privado/conferencia-bailey': ['validacao-missao05/bailey-conferencia-privado.xlsx', planilha, true],
+  '/privado/validacao-mapa-bailey': ['validacao-missao05/bailey-mapa-privado.xlsx', planilha, true],
   '/privado/mapa-bailey': ['mapa-bailey.json', 'application/json'],
   '/privado/bailey': ['bailey.html', 'text/html; charset=utf-8'],
   '/privado/planilha-bailey': ['bailey.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'],
 };
 
-async function autorizarBailey(authorization) {
-  const response = await fetch(urlSupabase.origin + '/rest/v1/rpc/autorizar_arquivo_bailey', {
+async function autorizarRPC(authorization, rpc) {
+  const response = await fetch(urlSupabase.origin + '/rest/v1/rpc/' + rpc, {
     method: 'POST',
     headers: { apikey, Authorization: authorization, 'Content-Type': 'application/json' },
     body: '{}',
@@ -36,7 +39,8 @@ async function autorizarBailey(authorization) {
   return (await response.json()) === true ? 200 : 403;
 }
 
-export function servidor({ privateDir = process.env.CEP_PRIVATE_DIR, autorizar = autorizarBailey } = {}) {
+export function servidor({ privateDir = process.env.CEP_PRIVATE_DIR, autorizar = token => autorizarRPC(token, 'autorizar_arquivo_bailey'),
+  autorizarInstrumentos = token => autorizarRPC(token, 'autorizar_instrumentos_piloto') } = {}) {
   return createServer(async (request, response) => {
     if (process.env.CEP_LOG_REQUESTS === '1') {
       response.once('finish', () => {
@@ -61,14 +65,14 @@ export function servidor({ privateDir = process.env.CEP_PRIVATE_DIR, autorizar =
       const authorization = request.headers.authorization;
       if (!authorization || !/^Bearer [\w.-]+$/.test(authorization)) return responder(401);
       try {
-        const status = await autorizar(authorization);
+        const [filename, contentType, instrumento] = privateFiles[path];
+        const status = await (instrumento ? autorizarInstrumentos : autorizar)(authorization);
         if (status !== 200) return responder(status);
         if (!privateDir) return responder(503);
-        const [filename, contentType] = privateFiles[path];
         const content = await readFile(join(privateDir, filename));
         response.setHeader('Vary', 'Authorization');
         response.setHeader('Content-Type', contentType);
-        response.setHeader('Content-Disposition', 'attachment; filename="' + filename + '"');
+        response.setHeader('Content-Disposition', 'attachment; filename="' + basename(filename) + '"');
         return responder(200, content);
       } catch {
         return responder(503);

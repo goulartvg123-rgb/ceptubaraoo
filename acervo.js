@@ -91,9 +91,9 @@ form.addEventListener('submit', async event => {
   }
 });
 
-CEP.rpc('contexto_equipagens').then(async ({ geral, equipagens }) => {
-  const permitidas = equipagens.filter(e => geral || ['administrador', 'operador'].includes(e.papel));
-  administrativas = new Set(permitidas.filter(e => geral || e.papel === 'administrador').map(e => e.id));
+CEP.rpc('contexto_equipagens').then(async ({ equipagens }) => {
+  const permitidas = equipagens.filter(e => ['administrador', 'operador'].includes(e.papel));
+  administrativas = new Set(permitidas.filter(e => e.papel === 'administrador').map(e => e.id));
   if (!permitidas.length) {
     statusAcervo.textContent = 'Acesso ao acervo indisponível para esta conta.';
     return;

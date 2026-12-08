@@ -30,6 +30,7 @@ test('Administrador Geral entra no painel principal e acessa a gestão pelo menu
     await route.fulfill({ status: 204 });
   });
   await simularSessao(page, 'visitante', true);
+  await expect(page.getByRole('link', { name: 'Gerar QR de identificação' })).toBeHidden();
   await page.getByRole('link', { name: 'Administração' }).click();
   await expect(page.getByRole('heading', { name: 'Administrador Geral' })).toBeVisible();
   await page.getByRole('button', { name: 'Designar' }).click();
@@ -312,6 +313,7 @@ test('Administrador Geral cadastra e vincula militar', async ({ page }) => {
     await route.fulfill({ status: 204 });
   });
   await simularSessao(page, 'visitante', true);
+  await expect(page.getByRole('link', { name: 'Gerar QR de identificação' })).toBeHidden();
   await page.getByRole('link', { name: 'Administração' }).click();
   await page.getByText('Cadastro de militares', { exact: true }).click();
   await page.getByLabel('Graduação').fill('HML');
@@ -423,6 +425,7 @@ test('Administrador Geral tem consulta filtrada à auditoria', async ({ page }) 
     ] : [] });
   });
   await simularSessao(page, 'visitante', true);
+  await expect(page.getByRole('link', { name: 'Gerar QR de identificação' })).toBeHidden();
   await page.getByRole('link', { name: 'Administração' }).click();
   await page.getByText('Auditoria geral', { exact: true }).click();
   await page.getByRole('combobox', { name: 'Tipo de registro' }).selectOption('perdas_material');
@@ -515,4 +518,35 @@ test('exportação administrativa preserva dados locais sem enviá-los ao Supaba
   expect(conteudo.estado_bailey.lote).toBe('HML');
   expect(conteudo.armazenamento_local['pontes-v3']).toBe('{"notas":["HML"]}');
   expect(await page.evaluate(() => localStorage.getItem('pontes-v3'))).toBe('{"notas":["HML"]}');
+});
+
+test('identificação de grupo conserva o endereço após renomeação e bloqueia visitante', async ({ page }) => {
+  const id = '00000000-0000-4000-8000-000000000011';
+  const grupo = '00000000-0000-4000-8000-000000000044';
+  let papel = 'administrador';
+  let nome = 'Grupo HML';
+  let consultas = 0;
+  await simularSessao(page, papel);
+  await page.route(base + '/rest/v1/rpc/contexto_equipagens', route => route.fulfill({
+    json: { geral: false, equipagens: [{ ...equipagem, id, papel }] },
+  }));
+  await page.route(base + '/rest/v1/rpc/listar_grupos_material', route => {
+    consultas++;
+    return route.fulfill({ json: [{ id: grupo, nome, materiais: [] }] });
+  });
+  await page.getByRole('link', { name: 'Gerar QR de identificação' }).click();
+  await page.getByRole('combobox', { name: 'Módulo', exact: true }).selectOption('grupo');
+  await page.locator('#qr-administrativo select[name=grupo]').selectOption(grupo);
+  await page.getByRole('button', { name: 'Gerar QR', exact: true }).click();
+  const link = page.getByRole('link', { name: 'Abrir identificação' });
+  const url = new URL((await link.getAttribute('href'))!);
+  expect(url.searchParams.get('grupo')).toBe(grupo);
+  nome = 'Grupo HML revisado';
+  await link.click();
+  await expect(page.getByText(nome, { exact: true })).toBeVisible();
+  papel = 'visitante';
+  const anteriores = consultas;
+  await page.goto(url.href);
+  await expect(page.getByText('Identificação inválida ou sem acesso à equipagem.')).toBeVisible();
+  expect(consultas).toBe(anteriores);
 });

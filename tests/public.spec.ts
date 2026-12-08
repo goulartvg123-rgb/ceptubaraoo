@@ -17,7 +17,7 @@ test('painel acessado diretamente exige sessão', async ({ page }) => {
 });
 
 test('servidor protege arquivos Bailey e não publica a árvore do repositório', async ({ request }) => {
-  for (const path of ['./privado/bailey', './privado/planilha-bailey']) {
+  for (const path of ['./privado/bailey', './privado/planilha-bailey', './privado/conferencia-bailey', './privado/validacao-mapa-bailey']) {
     expect((await request.get(path)).status()).toBe(401);
   }
   for (const path of ['./Motor_Bailey_Editavel_v12.xlsx', './.git/config', './server.mjs']) {
@@ -27,13 +27,17 @@ test('servidor protege arquivos Bailey e não publica a árvore do repositório'
 
 test('servidor valida a autorização antes de ler a versão privada', async ({ request }) => {
   const { servidor } = await import('../server.mjs');
-  const { mkdtemp, writeFile, rm } = await import('node:fs/promises');
+  const { mkdir, mkdtemp, writeFile, rm } = await import('node:fs/promises');
   const { join } = await import('node:path');
   const { tmpdir } = await import('node:os');
   const diretorio = await mkdtemp(join(tmpdir(), 'cep-hml-'));
   await writeFile(join(diretorio, 'bailey.html'), 'HML documento privado');
+  const instrumentos = join(diretorio, 'validacao-missao05');
+  await mkdir(instrumentos);
+  await writeFile(join(instrumentos, 'bailey-conferencia-privado.xlsx'), 'HML instrumento');
   const servidorTeste = servidor({
     privateDir: diretorio,
+    autorizarInstrumentos: async token => token === 'Bearer geral' ? 200 : 403,
     autorizar: async token => token === 'Bearer permitido' ? 200 : token === 'Bearer expirado' ? 401 : 403,
   });
   try {
@@ -50,6 +54,13 @@ test('servidor valida a autorização antes de ler a versão privada', async ({ 
     expect(response.status()).toBe(200);
     expect(response.headers()['cache-control']).toBe('no-store');
     expect(await response.text()).toBe('HML documento privado');
+    const urlInstrumento = new URL('/privado/conferencia-bailey', url).href;
+    expect((await request.get(urlInstrumento, { headers: { Authorization: 'Bearer permitido' } })).status()).toBe(403);
+    const instrumento = await request.get(urlInstrumento, { headers: { Authorization: 'Bearer geral' } });
+    expect(instrumento.status()).toBe(200);
+    expect(instrumento.headers()['content-disposition']).toBe('attachment; filename="bailey-conferencia-privado.xlsx"');
+    expect(instrumento.headers()['cache-control']).toBe('no-store');
+    expect(await instrumento.text()).toBe('HML instrumento');
   } finally {
     servidorTeste.closeAllConnections();
     await new Promise<void>(resolve => servidorTeste.close(() => resolve()));

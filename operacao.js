@@ -151,7 +151,7 @@ async function carregar(geral, equipagens) {
 }
 
 CEP.rpc('contexto_equipagens').then(({ geral, equipagens }) => {
-  const permitidas = equipagens.filter(e => geral || ['administrador', 'operador'].includes(e.papel));
+  const permitidas = equipagens.filter(e => ['administrador', 'operador'].includes(e.papel));
   if (!permitidas.length) {
     statusOperacao.textContent = 'Esta conta ainda não tem acesso ao histórico operacional.';
     return;

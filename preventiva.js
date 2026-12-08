@@ -139,8 +139,8 @@ eq.addEventListener('change', () => {
 ano.addEventListener('change', carregar);
 mes.addEventListener('change', render);
 
-CEP.rpc('contexto_equipagens').then(({ geral, equipagens }) => {
-  const permitidas = equipagens.filter(e => geral || ['administrador', 'operador'].includes(e.papel));
+CEP.rpc('contexto_equipagens').then(({ equipagens }) => {
+  const permitidas = equipagens.filter(e => ['administrador', 'operador'].includes(e.papel));
   if (!permitidas.length) {
     statusPreventiva.textContent = 'Esta conta não tem acesso à manutenção.';
     return;

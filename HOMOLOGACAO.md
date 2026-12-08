@@ -155,3 +155,7 @@ A planilha privada disponível contém a aba `Carga_NOV26` do motor Bailey. Nenh
 ## Missão 04 · preparação do piloto
 
 O [relatório da Missão 04](docs/HOMOLOGACAO-MISSAO04.md) registra a navegação unificada, o destino do legado, a prévia privada Bailey, as disputas de saldo verificadas no Supabase, a preparação do contêiner e as decisões pendentes. A carga oficial ainda depende de aprovação do recorte e resolução das divergências. O motor v12 segue como simulador e comparador; nenhum histórico de capacidade real foi ativado.
+
+## Missão 05 — Validação dirigida do piloto
+
+A separação entre administração global e operação por equipagem está aplicada no banco de desenvolvimento. O piloto Bailey possui planilhas privadas de conferência e correspondência, grupos identificados por QR permanente e proposta testada de inspeção progressiva. Consulte o [relatório técnico da Missão 05](docs/HOMOLOGACAO-MISSAO05.md), o [procedimento de implantação](docs/IMPLANTACAO-PILOTO.md) e o [painel de decisões do responsável](docs/DECISOES-PILOTO.md). Os dados oficiais aguardam validação e aprovação de lote.

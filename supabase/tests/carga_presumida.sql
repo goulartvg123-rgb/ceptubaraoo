@@ -1,7 +1,7 @@
 begin;
 do $$
 declare
-  administrador uuid;
+  administrador uuid := gen_random_uuid();
   eq uuid;
   item uuid;
   conf uuid := gen_random_uuid();
@@ -9,8 +9,11 @@ declare
   lote jsonb;
   saldo jsonb;
 begin
-  select usuario_id into strict administrador from gestao.administrador_geral;
   select id into strict eq from gestao.equipagens e where e.codigo='bailey';
+  insert into auth.users(id,email,aud,role,is_anonymous)
+    values(administrador,'cep-hml-'||administrador||'@example.invalid','authenticated','authenticated',false);
+  insert into gestao.perfis(usuario_id) values(administrador);
+  insert into gestao.permissoes(equipagem_id,usuario_id,papel) values(eq,administrador,'administrador');
   set local role authenticated;
   perform set_config('request.jwt.claims',jsonb_build_object('sub',administrador,'role','authenticated')::text,true);
   lote:=jsonb_build_array(jsonb_build_object('codigo',codigo,'nome','HML origem documental','carga',10,'modelo','M2'));

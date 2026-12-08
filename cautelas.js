@@ -187,10 +187,10 @@ vincular(perda, 'registrar_perda_documentada', async dados => {
 receberItem.addEventListener('change', configurarItem);
 devolver.elements.p_condicao.addEventListener('change', atualizarCondicao);
 equipagem.addEventListener('change', () => { resultado.textContent = ''; carregar(); });
-CEP.rpc('contexto_equipagens').then(({ geral, equipagens }) => {
-  consultaAdministrativa = new Set(equipagens.filter(e => geral || e.papel === 'administrador').map(e => e.id));
+CEP.rpc('contexto_equipagens').then(({ equipagens }) => {
+  consultaAdministrativa = new Set(equipagens.filter(e => e.papel === 'administrador').map(e => e.id));
   administradas = new Set(equipagens.filter(e => e.papel === 'administrador').map(e => e.id));
-  const permitidas = equipagens.filter(e => geral || ['administrador', 'operador'].includes(e.papel));
+  const permitidas = equipagens.filter(e => ['administrador', 'operador'].includes(e.papel));
   if (!permitidas.length) {
     statusCautelas.textContent = 'Esta conta ainda não tem acesso a cautelas.';
     return;

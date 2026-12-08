@@ -14,7 +14,7 @@
 <a id="entrar-identificacao" href="./entrada.html" hidden>Entrar para consultar</a>
 <section id="destino-identificacao" hidden>
 <h2 id="nome-equipagem"></h2>
-<p id="identidade-material"></p>
+<p id="identidade-material"></p><ul id="itens-identificados" hidden></ul>
 <a id="abrir-modulo-identificacao">Abrir módulo</a>
 </section>
 <section id="qr-administrativo" hidden>
@@ -23,8 +23,20 @@
 <label>Equipagem <select name="equipagem"></select></label>
 <label>Módulo <select name="modulo"></select></label>
 <label id="escolha-material" hidden>Material do cadastro <select name="material"></select></label>
+<label id="escolha-grupo" hidden>Grupo de materiais <select name="grupo"></select></label>
 <button type="submit">Gerar QR</button>
 </form>
 <output id="saida-qr" aria-live="polite"></output>
+<details id="administrar-grupos">
+<summary>Cadastrar ou configurar grupo de materiais</summary>
+<form id="form-grupo">
+<p>Use a equipagem selecionada acima.</p>
+<label>Cadastro do grupo <select name="cadastro"></select></label>
+<label>Nome do grupo <input name="nome" maxlength="150" required></label>
+<label>Materiais do grupo <select name="materiais" multiple size="6" required></select></label>
+<button type="submit">Salvar grupo</button>
+<p id="estado-grupo" role="status"></p>
+</form>
+</details>
 </section>
 </main></body></html>
