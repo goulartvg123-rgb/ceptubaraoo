@@ -607,8 +607,15 @@ test('simulação independente aparece no painel sem preencher a capacidade ofic
   await page.route('**/privado/bailey', async route => {
     const arquivo = process.env.CEP_SIMULACAO_BAILEY;
     const body = arquivo ? await readFile(arquivo, 'utf8') : `<html data-motor="v12-simulacao">
-      <button onclick="parent.postMessage({tipo:'cep-bailey-simulacao',modelo:'M2',config:'DS',vao:50,
-      classe:25,conclusao:'Cenário de teste'},new URL(document.baseURI).origin)">Calcular</button></html>`;
+      <button type="button" id="calcular">Calcular</button>
+      <script>
+        document.getElementById('calcular').addEventListener('click', () => {
+          const origem = location.origin === 'null' ? new URL(document.baseURI).origin : location.origin;
+          window.parent.postMessage({
+            tipo:'cep-bailey-simulacao', modelo:'M2', config:'DS', vao:50, classe:25, conclusao:'Cenário de teste'
+          }, origem);
+        });
+      </script></html>`;
     await route.fulfill({ contentType: 'text/html', body });
   });
   await page.goto('./capacidade.html?equipagem=' + equipagem.id);
