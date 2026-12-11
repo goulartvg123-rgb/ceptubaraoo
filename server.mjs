@@ -78,6 +78,26 @@ export function servidor({ privateDir = process.env.CEP_PRIVATE_DIR, autorizar =
         return responder(503);
       }
     }
+    const prototipo = {
+      '/prototipo-visual/': ['index.html', 'text/html; charset=utf-8'],
+      '/prototipo-visual/visual.css': ['visual.css', 'text/css; charset=utf-8'],
+      '/prototipo-visual/visual.js': ['visual.js', 'text/javascript; charset=utf-8'],
+      '/prototipo-visual/ponte.webp': ['ponte.webp', 'image/webp'],
+    };
+    if (path === '/prototipo-visual') {
+      response.setHeader('Location', '/prototipo-visual/');
+      return responder(308);
+    }
+    if (Object.hasOwn(prototipo, path)) {
+      try {
+        const [arquivo, tipo] = prototipo[path];
+        const conteudo = await readFile(join(root, 'docs', 'prototipo-visual', arquivo));
+        response.setHeader('Content-Type', tipo);
+        return responder(200, conteudo);
+      } catch {
+        return responder(404);
+      }
+    }
     const filename = path === '/' ? 'index.html' : path.slice(1);
     if (!publicFiles.has(filename)) return responder(404);
     const contentType = filename.endsWith('.js') ? 'text/javascript' : filename.endsWith('.css') ? 'text/css' : 'text/html';

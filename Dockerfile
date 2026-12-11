@@ -7,6 +7,7 @@ RUN --mount=type=secret,id=cep_npm_ca \
     npm ci --omit=dev --no-audit --no-fund
 
 COPY --chown=node:node *.html *.js *.css server.mjs ./
+COPY --chown=node:node docs/prototipo-visual/ ./docs/prototipo-visual/
 ENV HOST=0.0.0.0 PORT=3000
 USER node
 EXPOSE 3000
