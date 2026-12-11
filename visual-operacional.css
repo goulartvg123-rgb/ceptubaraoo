@@ -59,3 +59,6 @@ body.cep-operacional{background:var(--canvas);color:var(--ink);line-height:1.5}
 .cep-operacional .calendar button.dia-realizado:not([aria-pressed=true]){background:#e0eee1;color:#1c512f}
 .cep-operacional .calendar button.dia-bloqueado:not([aria-pressed=true]){background:#f5e4df;color:#752e29}
 .cep-operacional #motor-bailey{display:block;max-width:940px;scroll-margin-top:.65rem}
+.cep-operacional #painel-operacional .rows > .row{padding:.55rem .15rem}
+.cep-operacional #painel-operacional .rows > .row > .btn{flex:none}
+@media(max-width:500px){.cep-operacional #painel-operacional .rows > .row{flex-wrap:wrap}.cep-operacional #painel-operacional .rows > .row > .btn{margin-left:auto}}

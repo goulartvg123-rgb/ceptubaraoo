@@ -567,8 +567,10 @@ test('painel consolida saldos autorizados e abre a visão da equipagem', async (
   await simularSessao(page, 'operador');
   const metricas = page.locator('#painel-operacional .metric strong');
   await expect(metricas).toHaveText(['1', '1', '1', '3']);
+  await expect(page.locator('#lateral a[aria-current]')).toHaveText(['Painel Geral']);
   await expect(page.getByRole('link', { name: 'Abrir cautela' })).toHaveAttribute('href', /cautela=demonstracao/);
   await page.getByRole('link', { name: 'Ver equipagem', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Ponte Bailey', exact: true, level: 2 })).toBeVisible();
   await expect(metricas).toHaveText(['10', '6', '4', '1']);
+  await expect(page.locator('#lateral a[aria-current]')).toHaveText(['Ponte Bailey']);
 });

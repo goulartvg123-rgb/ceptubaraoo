@@ -27,7 +27,7 @@ const CEPVisual = (() => {
   function link(texto, pagina, eq, alvo, classe = 'nav-link') {
     const a = criar('a',classe,texto);
     a.href = url(pagina,eq,alvo);
-    if (pagina === rota && !alvo) a.setAttribute('aria-current','page');
+    if (pagina === rota && !alvo && (pagina !== 'index.html' || !eq && !new URL(location.href).searchParams.has('equipagem'))) a.setAttribute('aria-current','page');
     return a;
   }
   const botao = (texto, classe = '') => {

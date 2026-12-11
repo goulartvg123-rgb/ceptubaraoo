@@ -22,10 +22,11 @@ const PainelCEP = (() => {
     conteudo.append(criar('strong','',titulo));
     if (texto) conteudo.append(criar('small','',texto));
     row.append(conteudo);
+    if (categoria) row.append(criar('span','pill tail '+tipo,categoria));
     if (acao) {
-      acao.classList.add('tail');
+      if (!categoria) acao.classList.add('tail');
       row.append(acao);
-    } else if (categoria) row.append(criar('span','pill tail '+tipo,categoria));
+    }
     return row;
   }
   function metricas(definicoes) {
@@ -87,7 +88,7 @@ const PainelCEP = (() => {
     } else if (eq) {
       dados.corpo.append(criar('p','empty','Sua conta não possui acesso operacional a esta equipagem.'));
     } else {
-      for (const e of equipagens) dados.corpo.append(linha(e.nome,estados[e.estado] || '',null,null,link('Ver equipagem','index.html',e.id,null,'btn alt')));
+      for (const e of equipagens) dados.corpo.append(linha(e.nome,'',estados[e.estado] || 'Situação não informada',e.estado==='operacional'?'good':e.estado==='validacao'?'warn':'info',link('Ver equipagem','index.html',e.id,null,'btn alt')));
       if (!equipagens.length) dados.corpo.append(criar('p','empty','Nenhuma equipagem disponível para esta conta.'));
     }
     const alertas = cartao('Alertas e pendências','painel-alertas');
