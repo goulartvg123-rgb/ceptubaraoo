@@ -62,3 +62,13 @@ body.cep-operacional{background:var(--canvas);color:var(--ink);line-height:1.5}
 .cep-operacional #painel-operacional .rows > .row{padding:.55rem .15rem}
 .cep-operacional #painel-operacional .rows > .row > .btn{flex:none}
 @media(max-width:500px){.cep-operacional #painel-operacional .rows > .row{flex-wrap:wrap}.cep-operacional #painel-operacional .rows > .row > .btn{margin-left:auto}}
+.cep-operacional .resumo-capacidade-equipagem{padding-block:.65rem;border-bottom:1px solid var(--line)}
+.cep-operacional .resumo-capacidade-equipagem:last-child{border-bottom:0}
+.cep-operacional .resumo-capacidade-equipagem .row{min-height:0;padding:0;flex-wrap:wrap}
+.cep-operacional .resumo-capacidade-equipagem .pill{max-width:100%;white-space:normal}
+.cep-operacional .resumo-capacidade-valores{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem;margin:.55rem 0}
+.cep-operacional .resumo-capacidade-valores>div{padding:.4rem .55rem;background:#f2f5f0;border-radius:.35rem}
+.cep-operacional .resumo-capacidade-valores dt{font-size:.78rem;color:var(--muted)}
+.cep-operacional .resumo-capacidade-valores dd{margin:0;font-size:.86rem;font-weight:700}
+.cep-operacional .resumo-capacidade-equipagem .btn{min-height:2.1rem;font-size:.76rem}
+.cep-operacional #avaliacao-capacidade .card{margin:0}

@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Capacidade operacional · CEP Tubarão</title>
+<link rel="stylesheet" href="./conta.css"><link rel="stylesheet" href="./visual-operacional.css">
+<script src="./sessao.js" defer></script><script src="./visual-operacional.js" defer></script>
+<script src="./capacidade-bailey.js" defer></script><script src="./capacidade.js" defer></script>
+</head>
+<body><main>
+<h1>Capacidade operacional</h1>
+<p id="status-capacidade" role="status">Consultando seu acesso…</p>
+<section id="escopo-capacidade" hidden><label>Equipagem <select id="equipagem"></select></label></section>
+<section id="avaliacao-capacidade" hidden>
+<h2 id="equipagem-capacidade"></h2>
+<p id="estado-capacidade"></p>
+<div class="split">
+<article class="card"><div class="card-body"><h3>Capacidade de Referência</h3><p>Considera a carga oficial.</p></div></article>
+<article class="card"><div class="card-body"><h3>Capacidade Operacional Imediata</h3><p>Considera o saldo apto e livre.</p></div></article>
+</div>
+</section>
+<button id="abrir-bailey" type="button" hidden>Capacidade Operacional Bailey</button>
+<button id="exportar-legado" type="button" hidden>Exportar registros locais do Bailey</button>
+<button id="baixar-bailey" type="button" hidden>Baixar planilha Bailey</button>
+<button id="comparar-bailey" type="button" hidden>Comparar capacidades com saldo Supabase</button>
+<section id="comparacao-bailey" hidden></section>
+<p id="status-bailey" role="status"></p>
+<p id="aviso-legado" hidden>As simulações Bailey usam o motor v12. Para consultar a capacidade com dados do Supabase, use Comparar capacidades. Registre operações nos módulos integrados.</p>
+<iframe id="motor-bailey" title="Calculadora Bailey" hidden></iframe>
+<p><a href="./index.html">Voltar ao Painel Geral</a></p>
+</main></body></html>

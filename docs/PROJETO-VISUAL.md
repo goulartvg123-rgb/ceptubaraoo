@@ -54,3 +54,5 @@ As métricas do painel consultam as RPCs existentes dentro da equipagem autoriza
 O cadastro e a gestão de materiais mantêm suas regras existentes. Os filtros operam sobre a tabela e o calendário anual e mensal usa programação, metas, execuções e bloqueios existentes. As duas capacidades continuam calculadas pelo Bailey v12, com os resultados apresentados lado a lado. Os arquivos privados do motor, mapa e planilhas precisam ser disponibilizados no servidor autorizado para uso real. Galpões permanecem no fluxo Bailey legado quando disponível. Relatórios existentes continuam no histórico. O QR Code mantém o fluxo de identificação; a captura pela câmera não foi adicionada nesta integração.
 
 Não houve migração de banco, gravação de inventário nem ampliação de permissões para aplicar o layout.
+
+O Painel Geral apresenta as capacidades de referência e imediata por equipagem visível à conta. Os resultados ficam em aberto enquanto não houver cálculo validado. O atalho Capacidade operacional abre uma página própria por equipagem; a Bailey reutiliza o motor v12 protegido. Os demais atalhos de Gestão usam a equipagem operacional autorizada e a página do respectivo módulo.

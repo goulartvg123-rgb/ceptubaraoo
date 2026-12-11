@@ -114,6 +114,7 @@ const CEPVisual = (() => {
   function atualizar({ usuario, geral, equipagens, selecionada }) {
     const operacionais = equipagens.filter(operavel);
     const eq = selecionada || operacionais[0]?.id;
+    const operacional = operacionais.find(e=>e.id===eq) || operacionais[0];
     const atual = equipagens.find(e => e.id === eq);
     const podeAdministrar = geral || equipagens.some(e => e.papel==='administrador');
     identidade = usuario?.user_metadata?.nome || usuario?.email || '';
@@ -129,9 +130,9 @@ const CEPVisual = (() => {
     });
     linksMenu = [];
     if (operacionais.length) {
-      linksMenu.push(...Object.values(rotas).map(([pagina,nome])=>link(nome,pagina,eq)));
-      if (operacionais.some(e=>e.codigo==='bailey')) linksMenu.push(link('Capacidade operacional','index.html',null,'capacidade-painel'));
+      linksMenu.push(...Object.values(rotas).map(([pagina,nome])=>link(nome,pagina,operacional.id)));
     }
+    if (equipagens.length) linksMenu.push(link('Capacidade operacional','capacidade.html',eq));
     if (podeAdministrar) linksMenu.push(link('Administração','administracao.html'));
     nav.replaceChildren(criar('div','nav-heading','Principal'),principal);
     if (grupoEq.length) nav.append(criar('div','nav-heading','Equipagens'),...grupoEq);
@@ -144,7 +145,7 @@ const CEPVisual = (() => {
     menuBotao.setAttribute('aria-expanded','true');
     mobile.replaceChildren(link('Início','index.html',null,null,''));
     if (operacionais.length) {
-      mobile.append(link('Material','materiais.html',eq,null,''),link('Emprego','acervo.html',eq,null,''),link('Manutenção','preventiva.html',eq,null,''));
+      mobile.append(link('Material','materiais.html',operacional.id,null,''),link('Emprego','acervo.html',operacional.id,null,''),link('Manutenção','preventiva.html',operacional.id,null,''));
     }
     const mais = botao('Mais');
     mais.addEventListener('click',() => abrir('Mais',...grupoEq.map(a=>a.cloneNode(true)),...linksMenu.map(a=>a.cloneNode(true))));

@@ -574,3 +574,30 @@ test('painel consolida saldos autorizados e abre a visão da equipagem', async (
   await expect(metricas).toHaveText(['10', '6', '4', '1']);
   await expect(page.locator('#lateral a[aria-current]')).toHaveText(['Ponte Bailey']);
 });
+
+test('painel lista a capacidade de cada equipagem e Gestão abre páginas próprias', async ({ page }) => {
+  await simularSessao(page, 'administrador', true);
+  const outras = ['Bote','Motor de Popa','Ponte Portada Leve','Passadeira de Alumínio','Seção de Cordas']
+    .map((nome,i)=>({ id:'eq-hml-'+i,codigo:'hml-'+i,nome,papel:'visitante' }));
+  await page.route(base + '/rest/v1/rpc/contexto_equipagens', r=>r.fulfill({
+    json:{geral:true,equipagens:[{...equipagem,papel:'administrador'},...outras]},
+  }));
+  await page.reload();
+  const lista = page.locator('#capacidade-painel .resumo-capacidade-equipagem');
+  await expect(lista).toHaveCount(6);
+  await expect(lista.filter({hasText:'Ponte Bailey'})).toContainText('Aguardando cálculo validado');
+  await expect(lista.filter({hasText:'Ponte Portada Leve'})).toContainText('Em aberto · sem motor validado');
+  await page.getByRole('link',{name:'Ver capacidade de Bote',exact:true}).click();
+  await expect(page).toHaveURL(/capacidade\.html\?equipagem=eq-hml-0$/);
+  await expect(page.getByText('Capacidades em aberto. Esta equipagem ainda não possui motor validado.')).toBeVisible();
+  await expect(page.getByRole('button',{name:'Capacidade Operacional Bailey'})).toBeHidden();
+  const menu = page.getByRole('navigation',{name:'Navegação lateral'});
+  for (const [rotulo,rota] of [['Material-carga e conferências','materiais'], ['Manutenção','preventiva'], ['Cautelas e devoluções','cautelas'],
+    ['Histórico operacional','operacao'], ['Acervo e missões','acervo'], ['Administração','administracao']]) {
+    await page.goto('./capacidade.html?equipagem=eq-hml-0');
+    const atalho = menu.getByRole('link',{name:rotulo,exact:true});
+    if (rota!=='administracao') await expect(atalho).toHaveAttribute('href',/equipagem=equipagem-bailey$/);
+    await atalho.click();
+    await expect(page).toHaveURL(new RegExp('/'+rota+'\\.html(?:\\?|$)'));
+  }
+});

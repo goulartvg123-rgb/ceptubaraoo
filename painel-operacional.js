@@ -41,15 +41,26 @@ const PainelCEP = (() => {
     });
     return { area, slots };
   }
-  function resumoCapacidade(eq) {
-    const {sec,corpo} = cartao('Capacidade operacional','capacidade-painel');
-    if (eq?.codigo==='bailey') {
-      corpo.append(linha('Capacidade de Referência','Calculada a partir da carga oficial.'),
-        linha('Capacidade Operacional Imediata','Calculada com o saldo apto e livre.'),
-        criar('p','empty','Abra o motor Bailey v12 para consultar um cenário autorizado.'));
-    } else {
-      corpo.append(criar('p','empty',eq ? 'Motor validado não disponível para esta equipagem.' : 'Selecione uma equipagem autorizada para consultar a capacidade.'));
+  function resumoCapacidade(equipagens) {
+    const {sec,corpo} = cartao('Capacidade operacional por equipagem','capacidade-painel');
+    corpo.classList.add('linhas-capacidade');
+    for (const eq of equipagens) {
+      const bailey = eq.codigo==='bailey';
+      const acesso = operavel(eq);
+      const estado = bailey ? acesso ? 'Aguardando cálculo validado' : 'Consulta operacional restrita' : 'Em aberto · sem motor validado';
+      const item = criar('article','resumo-capacidade-equipagem');
+      const cabecalho = criar('div','row');
+      cabecalho.append(criar('strong','',eq.nome),criar('span','pill tail '+(bailey && acesso?'warn':'info'),estado));
+      const indicacoes = criar('dl','resumo-capacidade-valores');
+      for (const rotulo of ['Referência','Operacional imediata']) {
+        const par = criar('div');
+        par.append(criar('dt','',rotulo),criar('dd','','Em aberto'));
+        indicacoes.append(par);
+      }
+      item.append(cabecalho,indicacoes,link('Ver capacidade de '+eq.nome,'capacidade.html',eq.id,null,'btn alt'));
+      corpo.append(item);
     }
+    if (!equipagens.length) corpo.append(criar('p','empty','Nenhuma equipagem disponível para esta conta.'));
     return sec;
   }
   const selecionada = new URL(location.href).searchParams.get('equipagem');
@@ -97,7 +108,7 @@ const PainelCEP = (() => {
     alertas.corpo.append(status);
     const resto = criar('div','grid');
     const pilha = criar('div','stack');
-    pilha.append(resumoCapacidade(eq || autorizadas.find(e=>e.codigo==='bailey')),alertas.sec);
+    pilha.append(resumoCapacidade(eq ? [eq] : equipagens),alertas.sec);
     resto.append(dados.sec,pilha);
     destino.replaceChildren(hero,met.area,resto);
     if (eq && !podePainel) ultima.textContent = 'Última conferência: acesso restrito';
