@@ -30,5 +30,5 @@ dialog{max-width:min(94vw,28rem);width:100%;padding:1rem;border:1px solid var(--
 .card-body > .pill{white-space:normal;max-width:100%}
 .filters label{grid-template-columns:minmax(0,1fr)}
 .filters input,.filters select{width:100%;min-width:0}
-.brasao-cep{width:3.6rem;height:3.9rem;flex:none;object-fit:contain;padding:.15rem;background:#fff;border-radius:.28rem}
+.brasao-cep{width:3.6rem;height:3.9rem;flex:none;object-fit:contain}
 @media(max-width:760px){.brasao-cep{width:2.15rem;height:2.4rem}.mast{column-gap:.35rem}}

@@ -1,6 +1,6 @@
 # CEP Tubarão · proposta visual para aprovação
 
-O [protótipo navegável](https://ceptubaraoo.onrender.com/prototipo-visual/) usa massa fictícia e simula os perfis de visitante, operador e administrador. Abra o botão **Configurações da conta** para alternar perfis. No celular, **Mais** abre o menu de módulos. A imagem de ponte é ilustrativa. O brasão oficial foi extraído do PDF confirmado pelo responsável. As fotos institucionais aguardam seleção dos arquivos autorizados.
+O [protótipo navegável](https://ceptubaraoo.onrender.com/prototipo-visual/) usa massa fictícia e simula os perfis de visitante, operador e administrador. Abra o botão **Configurações da conta** para alternar perfis. No celular, **Mais** abre o menu de módulos. A imagem de ponte é ilustrativa. O cabeçalho usa a versão transparente do brasão aprovada pelo responsável, preparada a partir do PDF de referência. As fotos institucionais aguardam seleção dos arquivos autorizados.
 
 ## Composição
 
