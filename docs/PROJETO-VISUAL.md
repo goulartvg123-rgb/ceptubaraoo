@@ -1,6 +1,6 @@
 # CEP Tubarão · proposta visual para aprovação
 
-O [protótipo navegável](https://ceptubaraoo.onrender.com/prototipo-visual/) usa massa fictícia e simula os perfis de visitante, operador e administrador. Abra o botão **Configurações da conta** para alternar perfis. No celular, **Mais** abre o menu de módulos. A imagem de ponte é ilustrativa. O brasão oficial e as fotos institucionais aguardam a identificação dos arquivos autorizados para este ambiente.
+O [protótipo navegável](https://ceptubaraoo.onrender.com/prototipo-visual/) usa massa fictícia e simula os perfis de visitante, operador e administrador. Abra o botão **Configurações da conta** para alternar perfis. No celular, **Mais** abre o menu de módulos. A imagem de ponte é ilustrativa. O brasão oficial foi extraído do PDF confirmado pelo responsável. As fotos institucionais aguardam seleção dos arquivos autorizados.
 
 ## Composição
 
@@ -36,7 +36,7 @@ Cada coluna mostra a mesma interface em uma resolução representativa. As captu
 ## Aprovação e integração
 
 - Validar hierarquia do painel, densidade das tabelas e navegação por toque.
-- Indicar o arquivo oficial do brasão e as imagens autorizadas para publicação.
+- Indicar as fotografias institucionais autorizadas para publicação.
 - Após aprovação, conectar a composição visual às páginas existentes e utilizar os resultados e estados efetivamente autorizados nas APIs. Validar alertas com links a registros reais e manter a distinção entre condições e origem presumida.
 - O formulário de capacidade ilustra a composição. O motor v12 fica preservado e será conectado na fase de integração. O leitor QR e as rotas de documentos permanecem operacionais nas telas atuais.
 - O protótipo requer aprovação visual antes de aplicar os estilos às telas em operação. A troca demonstrativa de perfil cobre apenas apresentação. A autorização real continua nos módulos existentes.

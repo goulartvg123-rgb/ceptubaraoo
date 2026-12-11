@@ -82,6 +82,7 @@ export function servidor({ privateDir = process.env.CEP_PRIVATE_DIR, autorizar =
       '/prototipo-visual/': ['index.html', 'text/html; charset=utf-8'],
       '/prototipo-visual/visual.css': ['visual.css', 'text/css; charset=utf-8'],
       '/prototipo-visual/visual.js': ['visual.js', 'text/javascript; charset=utf-8'],
+      '/prototipo-visual/brasao-cep.png': ['brasao-cep.png', 'image/png'],
       '/prototipo-visual/ponte.webp': ['ponte.webp', 'image/webp'],
     };
     if (path === '/prototipo-visual') {
