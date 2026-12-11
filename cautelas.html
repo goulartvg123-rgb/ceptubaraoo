@@ -2,8 +2,8 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Cautelas e devoluções · CEP Tubarão</title><link rel="stylesheet" href="./conta.css">
-<script src="./sessao.js" defer></script><script src="./navegacao-piloto.js" defer></script><script src="./cautelas.js" defer></script>
+<title>Cautelas e devoluções · CEP Tubarão</title><link rel="stylesheet" href="./conta.css"><link rel="stylesheet" href="./visual-operacional.css">
+<script src="./sessao.js" defer></script><script src="./visual-operacional.js" defer></script><script src="./navegacao-piloto.js" defer></script><script src="./cautelas.js" defer></script>
 </head>
 <body><main>
 <nav class="navegacao-piloto" aria-label="Módulos" data-navegacao-piloto><a href="./index.html">Página principal</a></nav>
@@ -12,6 +12,7 @@
 <section id="escopo" hidden><label>Equipagem <select id="equipagem"></select></label></section>
 <p id="resultado" role="status"></p>
 <section id="lista-cautelas" hidden>
+<div id="cautelas-classificadas"></div>
 <h2>Cautelas da equipagem</h2>
 <p id="sem-cautelas" hidden>Nenhuma cautela registrada.</p>
 <label id="selecao-documento">Consultar documento <select id="cautela-documento"></select></label>

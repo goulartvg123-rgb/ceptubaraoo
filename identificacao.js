@@ -87,7 +87,8 @@ form.addEventListener('submit', event => {
   }
 });
 
-CEP.rpc('contexto_equipagens').then(async ({ equipagens }) => {
+CEP.rpc('contexto_equipagens').then(async ({ geral, equipagens }) => {
+  CEPVisual.contexto({ geral, equipagens });
   const autorizadas = equipagens.filter(e => ['operador', 'administrador'].includes(e.papel));
   if (ref.has('equipagem')) {
     const atual = autorizadas.find(e => e.id === eqAtual);

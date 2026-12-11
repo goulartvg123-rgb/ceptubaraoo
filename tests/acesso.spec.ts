@@ -466,14 +466,16 @@ test('navegação preserva a equipagem escolhida em outro módulo', async ({ pag
   await page.route(base + '/rest/v1/rpc/consultar_material_carga', route => route.fulfill({
     json: { materiais: [], conferencias: [] },
   }));
-  await page.route(base + '/rest/v1/rpc/consultar_preventiva', route => {
-    expect(route.request().postDataJSON().p_equipagem).toBe(segunda.id);
-    return route.fulfill({ json: { administracao: false, materiais: [], agenda: [], bloqueios: [], execucoes: [], metas: [] } });
-  });
+  await page.route(base + '/rest/v1/rpc/consultar_preventiva', route => route.fulfill({
+    json: { administracao: false, materiais: [], agenda: [], bloqueios: [], execucoes: [], metas: [] }
+  }));
   await page.getByRole('link', { name: 'Material-carga e conferências' }).click();
   await page.getByRole('combobox', { name: 'Equipagem', exact: true }).selectOption(segunda.id);
+  const consultaDaSelecao = page.waitForRequest(req =>
+    req.url().endsWith('/rpc/consultar_preventiva') && req.postDataJSON()?.p_equipagem === segunda.id);
   await page.getByRole('navigation', { name: 'Módulos' }).getByRole('link', { name: 'Manutenção', exact: true }).click();
   await expect(page.getByRole('combobox', { name: 'Equipagem', exact: true })).toHaveValue(segunda.id);
+  await consultaDaSelecao;
 });
 
 test('QR administrativo usa identidade fixa e leitura bloqueia outra equipagem', async ({ page }) => {
@@ -549,4 +551,24 @@ test('identificação de grupo conserva o endereço após renomeação e bloquei
   await page.goto(url.href);
   await expect(page.getByText('Identificação inválida ou sem acesso à equipagem.')).toBeVisible();
   expect(consultas).toBe(anteriores);
+});
+
+test('painel consolida saldos autorizados e abre a visão da equipagem', async ({ page }) => {
+  const id = 'material-demonstracao';
+  await page.route(base + '/rest/v1/rpc/consultar_material_carga', route => {
+    expect(route.request().postDataJSON()).toEqual({ p_equipagem: equipagem.id });
+    return route.fulfill({ json: { materiais: [{ id, carga: 10, apto: 6, ultima_conferencia: '2026-11-12T12:00:00Z' }],
+      condicoes: { [id]: { manutencao: 3, avaliacao: 1 } }, conferencias: [] } });
+  });
+  await page.route(base + '/rest/v1/rpc/consultar_operacao_equipagem', route => route.fulfill({
+    json: { cautelas: [{ id: 'demonstracao', situacao: 'parcial', finalidade: 'HML' }], manutencao: [] }
+  }));
+  await page.route(base + '/rest/v1/rpc/consultar_preventiva', route => route.fulfill({ json: { metas: [] } }));
+  await simularSessao(page, 'operador');
+  const metricas = page.locator('#painel-operacional .metric strong');
+  await expect(metricas).toHaveText(['1', '1', '1', '3']);
+  await expect(page.getByRole('link', { name: 'Abrir cautela' })).toHaveAttribute('href', /cautela=demonstracao/);
+  await page.getByRole('link', { name: 'Ver equipagem', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Ponte Bailey', exact: true, level: 2 })).toBeVisible();
+  await expect(metricas).toHaveText(['10', '6', '4', '1']);
 });

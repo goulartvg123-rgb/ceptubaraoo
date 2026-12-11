@@ -1,0 +1,61 @@
+@import url('./prototipo-visual/visual.css');
+
+body.cep-operacional{background:var(--canvas);color:var(--ink);line-height:1.5}
+.cep-operacional .mast{position:relative}
+.cep-operacional .mast a{color:inherit}
+.cep-operacional .layout > main{margin:0 auto;max-width:1510px;min-width:0}
+.cep-operacional .layout[aria-label]{grid-template-columns:minmax(0,1fr)}
+.cep-operacional main > h1,.cep-operacional main > header{margin:0 0 .8rem}
+.cep-operacional main > section:not(.card),.cep-operacional #calendario section{border-color:var(--line);border-radius:var(--radius)}
+.cep-operacional main > section h2{margin-bottom:.35rem}
+.cep-operacional .table-scroll{max-width:100%;overscroll-behavior-inline:contain}
+.cep-operacional thead th{background:#f0f4ee;color:#31473b}
+.cep-operacional .navegacao-piloto{border-bottom:1px solid var(--line);padding-block-end:.45rem}
+.cep-operacional .navegacao-piloto > a,.cep-operacional #menu-conta > a{padding:.35rem .55rem;border-radius:.38rem;text-decoration:none}
+.cep-operacional .navegacao-piloto > a:hover,.cep-operacional #menu-conta > a:hover{background:#e2eae0}
+.cep-operacional .navegacao-piloto [aria-current],.cep-operacional #lateral [aria-current]{background:#526744;color:white}
+.cep-operacional #menu-conta{margin-bottom:.8rem}
+.cep-operacional #lateral nav{position:static}
+.cep-operacional #lateral{padding-top:.75rem}
+.cep-operacional .cep-colapsar{display:grid}
+.cep-operacional .card{padding:0}
+.cep-operacional .card h2{margin:0}
+.cep-operacional .rows>.row{border-bottom:1px solid var(--line)}
+.cep-operacional .rows>.row:last-child{border-bottom:0}
+.cep-operacional .hero{background-image:linear-gradient(90deg,#102b20 0%,#173425ec 35%,#102b2050 100%),url('./prototipo-visual/ponte.webp')}
+.cep-operacional .hero.eq-sem-foto{background-image:linear-gradient(105deg,#14291f,#334932)}
+.cep-operacional .cep-conta{line-height:1.25}
+.cep-operacional .cep-estado{margin-block:.55rem}
+.cep-operacional .cep-main-status{font-size:.88rem;margin-block:.2rem .7rem}
+.cep-operacional .bottom{margin:0}
+.cep-operacional .bottom button{margin:0}
+.cep-operacional #comparacao-bailey .split{margin-top:.7rem}
+.cep-operacional #comparacao-bailey .card{padding:.75rem}
+.cep-operacional #cep-dialogo .nav-link{color:var(--ink)}
+.cep-operacional #cep-dialogo .nav-link:hover{color:white}
+@media(max-width:760px){
+ .cep-operacional .cep-colapsar{display:none}
+ .cep-operacional .bottom:not([hidden]){display:grid}
+ .cep-operacional .table-scroll table{min-width:30rem}
+ .cep-operacional main > section:not(.card){padding:.8rem}
+ .cep-operacional .cep-conta{display:none}
+}
+@media print{
+ .cep-operacional .mast,.cep-operacional #lateral,.cep-operacional .bottom,.cep-operacional [data-navegacao-piloto],.cep-operacional .skip{display:none!important}
+ .cep-operacional .layout{display:block!important}
+ .cep-operacional .layout > main{max-width:none;padding:0}
+}
+.cep-operacional #lateral #menu-conta{display:grid;gap:.15rem;margin:0}
+.cep-operacional #lateral #menu-conta a{text-decoration:none;font-size:.88rem;min-height:2.35rem}
+.cep-operacional #lateral #menu-conta a:hover{background:#526744}
+.cep-operacional #lateral #menu-conta button{justify-self:start}
+.cep-operacional .filters label{min-width:0;grid-template-columns:minmax(0,1fr)}
+.cep-operacional .filters input,.cep-operacional .filters select{width:100%;min-width:0}
+.cep-operacional #cautelas-classificadas{display:grid;gap:.65rem;margin-bottom:1rem}
+.cep-operacional #cautelas-classificadas button{margin:.3rem .35rem .3rem 0}
+.cep-operacional .calendario-anual{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,9rem),1fr));gap:.35rem}
+.cep-operacional .calendario-anual button{display:grid;text-transform:capitalize}
+.cep-operacional .calendario-anual small{text-transform:none;font-weight:500}
+.cep-operacional .calendar button.dia-realizado:not([aria-pressed=true]){background:#e0eee1;color:#1c512f}
+.cep-operacional .calendar button.dia-bloqueado:not([aria-pressed=true]){background:#f5e4df;color:#752e29}
+.cep-operacional #motor-bailey{display:block;max-width:940px;scroll-margin-top:.65rem}

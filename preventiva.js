@@ -69,6 +69,7 @@ function render() {
   const data = v => v.split('-').reverse().join('/');
   const componente = r => r.codigo + ' · ' + r.nome;
   const bloqueiosVisiveis = bloqueios.filter(b => !mes.value || b.inicio.slice(0, 7) <= periodo && b.fim.slice(0, 7) >= periodo);
+  gradeCalendario(agenda, execucoes, bloqueios, metas);
   el('calendario').replaceChildren(
     tabela('Calendário', ['Data', 'Componente', 'Periodicidade', 'Procedimento'],
       selecionar(agenda, 'data').map(r => [data(r.data), componente(r), periodicidades[r.periodicidade], r.procedimento])),
@@ -78,6 +79,57 @@ function render() {
     tabela('Execuções', ['Data', 'Componente', 'Periodicidade', 'Quantidade', 'Observação'],
       selecionar(execucoes, 'data').map(r => [data(r.data), componente(r), periodicidades[r.periodicidade], r.quantidade, r.observacao]))
   );
+}
+
+function gradeCalendario(agenda, execucoes, bloqueios, metas) {
+  const { criar } = CEPVisual;
+  const grade = el('grade-preventiva');
+  const year = Number(ano.value);
+  const texto = criar('h2','','Calendário de manutenção');
+  grade.replaceChildren(texto);
+  grade.hidden = false;
+  if (!mes.value) {
+    const mesesAno = criar('div','calendario-anual');
+    for (const opcao of [...mes.options].slice(1)) {
+      const prefixo = ano.value + '-' + opcao.value;
+      const pendentes = metas.filter(m=>m.mes.startsWith(prefixo) && m.saldo>0).length;
+      const programadas = agenda.filter(r=>r.data.startsWith(prefixo)).length;
+      const feitas = execucoes.filter(r=>r.data.startsWith(prefixo)).length;
+      const b = criar('button','btn alt',opcao.textContent);
+      b.type = 'button';
+      b.append(criar('small','',programadas+' previstas · '+feitas+' execuções'+(pendentes?' · '+pendentes+' metas pendentes':'')));
+      b.addEventListener('click',() => { mes.value=opcao.value; render(); });
+      mesesAno.append(b);
+    }
+    grade.append(mesesAno);
+    return;
+  }
+  const month = Number(mes.value);
+  const dias = criar('div','calendar');
+  const primeiro = new Date(Date.UTC(year,month-1,1)).getUTCDay();
+  const total = new Date(Date.UTC(year,month,0)).getUTCDate();
+  for (const letra of ['D','S','T','Q','Q','S','S']) dias.append(criar('span','',letra));
+  for (let i=0;i<primeiro;i++) dias.append(criar('span'));
+  const descricao = criar('p','sub','Selecione um dia para consultar as atividades.');
+  descricao.setAttribute('aria-live','polite');
+  for (let dia=1;dia<=total;dia++) {
+    const iso = ano.value+'-'+mes.value+'-'+String(dia).padStart(2,'0');
+    const previstos = agenda.filter(r=>r.data===iso);
+    const realizados = execucoes.filter(r=>r.data===iso);
+    const impedimentos = bloqueios.filter(b=>b.inicio<=iso && b.fim>=iso);
+    const rotulosDia = [previstos.length+' previstas',realizados.length+' realizadas',impedimentos.length+' bloqueios'];
+    const b = criar('button',impedimentos.length?'dia-bloqueado':realizados.length?'dia-realizado':previstos.length?'event':'',String(dia));
+    b.type='button';
+    b.setAttribute('aria-label','Dia '+dia+' · '+rotulosDia.join(' · '));
+    b.setAttribute('aria-pressed','false');
+    b.addEventListener('click',() => {
+      dias.querySelector('[aria-pressed=true]')?.setAttribute('aria-pressed','false');
+      b.setAttribute('aria-pressed','true');
+      descricao.textContent = 'Dia '+dia+' · '+rotulosDia.join(' · ')+'. Consulte os registros nas tabelas abaixo.';
+    });
+    dias.append(b);
+  }
+  grade.append(dias,descricao);
 }
 
 async function carregar() {
@@ -98,6 +150,7 @@ async function carregar() {
   } catch (error) {
     dadosAno = null;
     el('registro').hidden = true;
+    el('grade-preventiva').hidden = true;
     el('calendario').replaceChildren();
     statusPreventiva.textContent = error.message;
   } finally {
@@ -139,7 +192,8 @@ eq.addEventListener('change', () => {
 ano.addEventListener('change', carregar);
 mes.addEventListener('change', render);
 
-CEP.rpc('contexto_equipagens').then(({ equipagens }) => {
+CEP.rpc('contexto_equipagens').then(({ geral, equipagens }) => {
+  CEPVisual.contexto({ geral, equipagens });
   const permitidas = equipagens.filter(e => ['administrador', 'operador'].includes(e.papel));
   if (!permitidas.length) {
     statusPreventiva.textContent = 'Esta conta não tem acesso à manutenção.';

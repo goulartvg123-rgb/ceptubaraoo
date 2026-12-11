@@ -131,7 +131,7 @@ async function carregar(geral, equipagens) {
     }
     historico.replaceChildren(...secoes.filter(([, chave]) => registros[chave])
       .map(([titulo, chave, colunas, linha]) => tabela(titulo, colunas, registros[chave].map(linha))));
-    const anterior = seletorOcorrencia.value;
+    const anterior = seletorOcorrencia.value || new URL(location.href).searchParams.get('ocorrencia');
     ocorrencias = registros.manutencao.filter(o => o.pendente > 0 && progresso[o.estado]);
     seletorOcorrencia.replaceChildren(...ocorrencias.map(o => new Option(
       [o.codigo, o.nome, o.descricao, o.pendente + ' pendente(s)'].join(' · '), o.id
@@ -151,6 +151,7 @@ async function carregar(geral, equipagens) {
 }
 
 CEP.rpc('contexto_equipagens').then(({ geral, equipagens }) => {
+  CEPVisual.contexto({ geral, equipagens });
   const permitidas = equipagens.filter(e => ['administrador', 'operador'].includes(e.papel));
   if (!permitidas.length) {
     statusOperacao.textContent = 'Esta conta ainda não tem acesso ao histórico operacional.';

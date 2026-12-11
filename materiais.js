@@ -8,6 +8,24 @@ const resultadoConferencia = el('resultado-conferencia');
 const seletorConferencia = el('conferencia');
 let idConferencia;
 let administrativas = new Set();
+let linhasFiltraveis = [];
+const buscaMaterial = el('buscar-material');
+const filtroModelo = el('filtrar-modelo');
+const filtroCondicao = el('filtrar-condicao');
+
+function filtrarMateriais() {
+  const busca = buscaMaterial.value.toLocaleLowerCase('pt-BR').trim();
+  let visiveis = 0;
+  for (const { linha, material, condicoes } of linhasFiltraveis) {
+    const texto = (material.codigo+' '+material.nome).toLocaleLowerCase('pt-BR');
+    const saldo = filtroCondicao.value==='apto' ? material.apto : condicoes[filtroCondicao.value];
+    linha.hidden = !texto.includes(busca) || !!filtroModelo.value && material.modelo!==filtroModelo.value
+      || !!filtroCondicao.value && !(saldo>0);
+    if (!linha.hidden) visiveis++;
+  }
+  el('status-filtro-material').textContent = linhasFiltraveis.length && !visiveis ? 'Nenhum material corresponde aos filtros.' : '';
+}
+for (const campo of [buscaMaterial,filtroModelo,filtroCondicao]) campo.addEventListener('input',filtrarMateriais);
 const selecaoMaterial = el('lancamento-material').elements.p_material;
 const estadosSaldo = ['cautelado', 'avaliacao', 'manutencao', 'inservivel', 'perdido'];
 
@@ -96,6 +114,12 @@ async function consultar() {
       ? m.nome + (m.ultima_conferencia ? ' · Origem presumida · conferência registrada' : ' · Apto presumido · conferência pendente')
       : m.nome, m.modelo, m.carga, m.fisico, m.apto,
       ...estadosSaldo.map(estado => condicoes[m.id]?.[estado] ?? 0)]), 11, 'Nenhum material ativo.');
+    const modeloAnterior = filtroModelo.value;
+    const modelos = [...new Set(materiais.map(m=>m.modelo).filter(Boolean))].sort();
+    filtroModelo.replaceChildren(new Option('Todos',''),...modelos.map(m=>new Option(m,m)));
+    if (modelos.includes(modeloAnterior)) filtroModelo.value = modeloAnterior;
+    linhasFiltraveis = materiais.map((material,i)=>({ material, linha:el('materiais').rows[i], condicoes:condicoes[material.id] || {} }));
+    filtrarMateriais();
     preencher('conferencias', conferencias.map(c => [c.tipo, c.estado, data(c.criado_em), data(c.finalizado_em)]), 4, 'Nenhuma conferência registrada.');
     const materialSolicitado = new URL(location.href).searchParams.get('material');
     if (materialSolicitado) {
@@ -115,6 +139,11 @@ async function consultar() {
       new Option([data(c.criado_em), c.tipo, c.estado].join(' · '), c.id)
     ));
     el('escolher-conferencia').hidden = !conferencias.length;
+    const atalho = new URL(location.href).searchParams.get('conferencia');
+    if (conferencias.some(c=>c.id===atalho)) {
+      seletorConferencia.value = atalho;
+      seletorConferencia.dispatchEvent(new Event('change'));
+    }
     el('saldos').hidden = false;
     statusMateriais.textContent = '';
   } catch (error) {
@@ -179,7 +208,8 @@ seletorConferencia.addEventListener('change', async () => {
     if (seletor.value === equipagem && seletorConferencia.value === id) status.textContent = error.message;
   }
 });
-CEP.rpc('contexto_equipagens').then(({ equipagens }) => {
+CEP.rpc('contexto_equipagens').then(({ geral, equipagens }) => {
+  CEPVisual.contexto({ geral, equipagens });
   administrativas = new Set(equipagens.filter(e => e.papel === 'administrador').map(e => e.id));
   const permitidas = equipagens.filter(e => ['administrador', 'operador'].includes(e.papel));
   if (!permitidas.length) {

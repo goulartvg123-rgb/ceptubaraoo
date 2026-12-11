@@ -84,6 +84,7 @@ async function carregarGeral(equipagens) {
 
 async function iniciar() {
   const { geral, equipagens } = await CEP.rpc('contexto_equipagens');
+  CEPVisual.contexto({ geral, equipagens });
   if (!geral && !equipagens.some(e => e.papel === 'administrador')) {
     statusAdmin.textContent = 'Esta conta não possui acesso administrativo.';
     return;

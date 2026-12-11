@@ -15,6 +15,7 @@ if (urlSupabase.protocol !== 'https:' || urlSupabase.username || urlSupabase.pas
 const publicFiles = new Set([
   'index.html', 'entrada.html', 'visitante.html', 'acesso.html', 'administracao.html',
   'materiais.html', 'cautelas.html', 'operacao.html', 'solicitacoes.html',
+  'visual-operacional.css', 'visual-operacional.js', 'painel-operacional.js',
   'conta.css', 'sessao.js', 'menu-conta.js', 'administracao.js', 'materiais.js',
   'navegacao-piloto.js', 'identificacao.html', 'identificacao.js', 'cautelas.js', 'operacao.js', 'solicitacoes.js', 'bailey-integracao.js', 'preventiva.html', 'preventiva.js', 'acervo.html', 'acervo.js', 'qrcode.js',
 ]);

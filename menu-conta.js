@@ -11,7 +11,7 @@ let equipagemBailey;
 let podeExportarLegado = false;
 async function carregarConta() {
   try {
-    await CEP.user();
+    const usuario = await CEP.user();
     document.documentElement.classList.add('sessao-confirmada');
     const { geral, equipagens } = await CEP.rpc('contexto_equipagens');
     equipagemBailey = equipagens.find(e => e.codigo === 'bailey' && ['administrador', 'operador'].includes(e.papel));
@@ -43,6 +43,23 @@ async function carregarConta() {
     document.getElementById('menu-operacao').hidden = !operacaoAutorizada;
     document.getElementById('menu-preventiva').hidden = !operacaoAutorizada;
     document.getElementById('menu-acervo').hidden = !operacaoAutorizada;
+    const selecionada = new URL(location.href).searchParams.get('equipagem');
+    if (equipagens.some(e => e.id === selecionada)) {
+      for (const a of menu.querySelectorAll('a[href]')) {
+        if (!['menu-materiais','menu-cautelas','menu-operacao','menu-preventiva','menu-acervo'].includes(a.id)) continue;
+        const url = new URL(a.href);
+        url.searchParams.set('equipagem',selecionada);
+        a.href = url.href;
+      }
+    }
+    CEPVisual.atualizar({ usuario, geral, equipagens, selecionada });
+    PainelCEP.carregar({ equipagens, geral }).catch(() => {
+      const painel = document.getElementById('painel-operacional');
+      const aviso = document.createElement('p');
+      aviso.setAttribute('role','status');
+      aviso.textContent = 'Parte dos dados do painel não pôde ser consultada.';
+      painel.append(aviso);
+    });
     try {
       const retorno = JSON.parse(sessionStorage.getItem('cep_acervo_pendente'));
       const podeAcessar = retorno && equipagens.some(e => e.id === retorno.equipagem &&
@@ -92,6 +109,7 @@ document.getElementById('abrir-bailey').addEventListener('click', async event =>
     document.getElementById('exportar-legado').hidden = !podeExportarLegado;
     document.getElementById('comparar-bailey').hidden = false;
     statusBailey.textContent = '';
+    motor.scrollIntoView({ block: 'start' });
   } catch (error) {
     statusBailey.textContent = error.message;
   } finally {
@@ -136,12 +154,18 @@ document.getElementById('comparar-bailey').addEventListener('click', async event
       aviso.textContent = 'Estimativa provisória: o saldo operacional inclui material de origem presumida.';
       comparacao.append(aviso);
     }
+    const resultados = document.createElement('div');
+    resultados.className = 'split';
+    comparacao.append(resultados);
     for (const [nome, resultado] of [['Capacidade de Referência', referencia], ['Capacidade Operacional Imediata' + (usaSaldoPresumido ? ' · estimativa' : ''), imediata]]) {
       const rotulo = document.createElement('h3');
       rotulo.textContent = nome;
       const resumo = document.createElement('p');
       resumo.textContent = ['Classe na condição ' + resultado.H21, resultado.H24, resultado.H25].filter(Boolean).join(' · ');
-      comparacao.append(rotulo, resumo);
+      const card = document.createElement('article');
+      card.className = 'card';
+      card.append(rotulo,resumo);
+      resultados.append(card);
     }
     comparacao.hidden = false;
     statusBailey.textContent = '';

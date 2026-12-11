@@ -97,6 +97,37 @@ async function carregar() {
     pendencias = dados.pendencias;
     const cautelas = dados.cautelas || [];
     seletorCautela.replaceChildren(...cautelas.map(opcaoCautela));
+    const destaque = el('cautelas-classificadas');
+    destaque.replaceChildren();
+    for (const [rotulo, pendente] of [['Abertas e parciais',true],['Histórico',false]]) {
+      const grupo = document.createElement('div');
+      const titulo = document.createElement('h3');
+      titulo.textContent = rotulo;
+      grupo.append(titulo);
+      const registros = cautelas.filter(c => ['aberta','parcial'].includes(c.situacao) === pendente)
+        .sort((a,b)=>String(b.data).localeCompare(String(a.data)));
+      if (!registros.length) {
+        const vazio = document.createElement('p');
+        vazio.className = 'empty';
+        vazio.textContent = 'Nenhuma cautela nesta seção.';
+        grupo.append(vazio);
+      }
+      for (const c of registros) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'btn alt';
+        b.textContent = [c.finalidade, c.situacao === 'parcial' ? 'Devolução parcial' : c.situacao,
+          c.pendente > 0 ? c.pendente+' pendente(s)' : ''].filter(Boolean).join(' · ');
+        b.addEventListener('click',() => {
+          seletorCautela.value = c.id;
+          el('consultar-cautela').click();
+        });
+        grupo.append(b);
+      }
+      destaque.append(grupo);
+    }
+    const indicada = new URL(location.href).searchParams.get('cautela');
+    if (cautelas.some(c=>c.id===indicada)) seletorCautela.value = indicada;
     el('sem-cautelas').hidden = cautelas.length > 0;
     el('consultar-cautela').hidden = !cautelas.length;
     el('selecao-documento').hidden = !cautelas.length;
@@ -187,7 +218,8 @@ vincular(perda, 'registrar_perda_documentada', async dados => {
 receberItem.addEventListener('change', configurarItem);
 devolver.elements.p_condicao.addEventListener('change', atualizarCondicao);
 equipagem.addEventListener('change', () => { resultado.textContent = ''; carregar(); });
-CEP.rpc('contexto_equipagens').then(({ equipagens }) => {
+CEP.rpc('contexto_equipagens').then(({ geral, equipagens }) => {
+  CEPVisual.contexto({ geral, equipagens });
   consultaAdministrativa = new Set(equipagens.filter(e => e.papel === 'administrador').map(e => e.id));
   administradas = new Set(equipagens.filter(e => e.papel === 'administrador').map(e => e.id));
   const permitidas = equipagens.filter(e => ['administrador', 'operador'].includes(e.papel));

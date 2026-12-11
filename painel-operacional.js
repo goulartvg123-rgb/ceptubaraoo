@@ -1,0 +1,186 @@
+const PainelCEP = (() => {
+  const destino = document.getElementById('painel-operacional');
+  if (!destino) return null;
+  const { criar, link, operavel } = CEPVisual;
+  const fmt = new Intl.NumberFormat('pt-BR');
+  const data = new Intl.DateTimeFormat('pt-BR',{ timeZone:'America/Sao_Paulo' });
+  const ano = Number(new Intl.DateTimeFormat('pt-BR',{year:'numeric',timeZone:'America/Sao_Paulo'}).format(new Date()));
+  const estados = { preparacao:'Em preparação', validacao:'Em validação', operacional:'Operacional' };
+  const consulta = (nome, eq, extras = {}) => CEP.rpc(nome,{p_equipagem:eq.id,...extras});
+  function cartao(titulo, id) {
+    const sec = criar('section','card');
+    if (id) sec.id = id;
+    const topo = criar('header','card-head');
+    const corpo = criar('div','card-body');
+    topo.append(criar('h2','',titulo));
+    sec.append(topo,corpo);
+    return { sec, corpo };
+  }
+  function linha(titulo, texto, categoria, tipo = 'info', acao) {
+    const row = criar('div','row');
+    const conteudo = criar('div');
+    conteudo.append(criar('strong','',titulo));
+    if (texto) conteudo.append(criar('small','',texto));
+    row.append(conteudo);
+    if (acao) {
+      acao.classList.add('tail');
+      row.append(acao);
+    } else if (categoria) row.append(criar('span','pill tail '+tipo,categoria));
+    return row;
+  }
+  function metricas(definicoes) {
+    const area = criar('div','metrics');
+    const slots = definicoes.map(([label,value,tom]) => {
+      const card = criar('article','metric');
+      card.style.setProperty('--tone','var(--'+tom+')');
+      const valor = criar('strong','',value);
+      card.append(criar('span','',label),valor);
+      area.append(card);
+      return valor;
+    });
+    return { area, slots };
+  }
+  function resumoCapacidade(eq) {
+    const {sec,corpo} = cartao('Capacidade operacional','capacidade-painel');
+    if (eq?.codigo==='bailey') {
+      corpo.append(linha('Capacidade de Referência','Calculada a partir da carga oficial.'),
+        linha('Capacidade Operacional Imediata','Calculada com o saldo apto e livre.'),
+        criar('p','empty','Abra o motor Bailey v12 para consultar um cenário autorizado.'));
+    } else {
+      corpo.append(criar('p','empty',eq ? 'Motor validado não disponível para esta equipagem.' : 'Selecione uma equipagem autorizada para consultar a capacidade.'));
+    }
+    return sec;
+  }
+  const selecionada = new URL(location.href).searchParams.get('equipagem');
+
+  async function carregar({ equipagens, geral }) {
+    const autorizadas = equipagens.filter(operavel);
+    const eq = equipagens.find(e=>e.id===selecionada);
+    const escopo = eq ? autorizadas.filter(e=>e.id===eq.id) : autorizadas;
+    const podePainel = escopo.length > 0;
+    const carregando = podePainel ? '…' : 'Restrito';
+    const met = metricas(eq ? [
+      ['Material-carga',carregando,'blue'],['Aptas livres',carregando,'green'],
+      ['Em avaliação e manutenção',carregando,'amber'],['Cautelas abertas',carregando,'red'],
+    ] : [
+      ['Equipagens no seu contexto',fmt.format(equipagens.length),'blue'],
+      ['Materiais cadastrados',carregando,'green'],['Cautelas abertas',carregando,'amber'],
+      ['Unidades em manutenção',carregando,'red'],
+    ]);
+    const hero = criar('div',eq && eq.codigo!=='bailey'?'hero eq-sem-foto':'hero');
+    const intro = criar('div');
+    intro.append(criar('p','eyebrow',eq ? 'Visão geral da equipagem' : 'Companhia de Engenharia de Pontes'),
+      criar('h2','',eq?.nome || 'Situação consolidada das equipagens'));
+    const ultima = criar('p','sub',eq ? 'Última conferência: consultando' : 'Saldos, manutenção e cautelas das equipagens autorizadas.');
+    intro.append(ultima);
+    hero.append(intro);
+    if (eq) hero.append(criar('span','pill info',estados[eq.estado] || 'Situação não informada'));
+    const dados = cartao(eq ? 'Acessos da equipagem' : 'Situação das equipagens');
+    dados.corpo.classList.add('rows');
+    if (eq && podePainel) {
+      dados.corpo.append(
+        linha('Material-carga','Saldos e condições',null,null,link('Abrir material','materiais.html',eq.id,null,'btn alt')),
+        linha('Conferências','Contagens físicas',null,null,link('Abrir conferências','materiais.html',eq.id,'form-conferencia','btn alt')),
+        linha('Manutenção','Calendário e metas',null,null,link('Abrir manutenção','preventiva.html',eq.id,null,'btn alt')),
+        linha('Cautelas','Emissões e devoluções',null,null,link('Abrir cautelas','cautelas.html',eq.id,null,'btn alt')),
+        linha('Acervo e empregos','Documentos e missões',null,null,link('Abrir acervo','acervo.html',eq.id,null,'btn alt')));
+    } else if (eq) {
+      dados.corpo.append(criar('p','empty','Sua conta não possui acesso operacional a esta equipagem.'));
+    } else {
+      for (const e of equipagens) dados.corpo.append(linha(e.nome,estados[e.estado] || '',null,null,link('Ver equipagem','index.html',e.id,null,'btn alt')));
+      if (!equipagens.length) dados.corpo.append(criar('p','empty','Nenhuma equipagem disponível para esta conta.'));
+    }
+    const alertas = cartao('Alertas e pendências','painel-alertas');
+    const status = criar('p','cep-main-status',podePainel?'Consultando registros autorizados…':'Sem acesso a registros operacionais neste painel.');
+    status.setAttribute('role','status');
+    alertas.corpo.append(status);
+    const resto = criar('div','grid');
+    const pilha = criar('div','stack');
+    pilha.append(resumoCapacidade(eq || autorizadas.find(e=>e.codigo==='bailey')),alertas.sec);
+    resto.append(dados.sec,pilha);
+    destino.replaceChildren(hero,met.area,resto);
+    if (eq && !podePainel) ultima.textContent = 'Última conferência: acesso restrito';
+
+    const fontes = escopo.map(async e => {
+      const [inventario,historico,preventiva] = await Promise.allSettled([
+        consulta('consultar_material_carga',e),
+        consulta('consultar_operacao_equipagem',e),
+        consulta('consultar_preventiva',e,{p_ano:ano}),
+      ]);
+      return { e, inventario:inventario.value, historico:historico.value, preventiva:preventiva.value };
+    });
+    const registros = await Promise.all(fontes);
+    const registrosAcesso = await (geral || equipagens.some(e=>e.papel==='administrador') ?
+      CEP.rpc('listar_solicitacoes_administracao').catch(()=>null) : Promise.resolve(null));
+    const totais = registros.reduce((t,{inventario,historico}) => {
+      if (!Array.isArray(inventario?.materiais)) t.semInventario = true;
+      if (!Array.isArray(historico?.cautelas)) t.semCautelas = true;
+      const itens = inventario?.materiais || [];
+      t.itens += itens.length;
+      t.carga += itens.reduce((n,m)=>n+Number(m.carga||0),0);
+      t.apto += itens.reduce((n,m)=>n+Number(m.apto||0),0);
+      for (const m of itens) {
+        const c = inventario.condicoes?.[m.id];
+        if (!c) t.semCondicoes = true;
+        t.manutencao += Number(c?.manutencao || 0);
+        t.avaliacao += Number(c?.avaliacao || 0);
+      }
+      const cautelas = historico?.cautelas || [];
+      t.cautelas += cautelas.filter(c=>['aberta','parcial'].includes(c.situacao)).length;
+      t.limitado ||= cautelas.length >= 100;
+      return t;
+    },{itens:0,carga:0,apto:0,manutencao:0,avaliacao:0,cautelas:0,limitado:false});
+    const exibir = (n, indisponivel) => indisponivel ? '—' : fmt.format(n);
+    const cautelas = totais.semCautelas ? '—' : totais.limitado ? '≥ '+fmt.format(totais.cautelas) : fmt.format(totais.cautelas);
+    if (podePainel) {
+      const valores = eq ? [exibir(totais.carga,totais.semInventario),exibir(totais.apto,totais.semInventario),
+        exibir(totais.avaliacao+totais.manutencao,totais.semInventario||totais.semCondicoes),cautelas] :
+        [fmt.format(equipagens.length),exibir(totais.itens,totais.semInventario),cautelas,
+          exibir(totais.manutencao,totais.semInventario||totais.semCondicoes)];
+      met.slots.forEach((s,i)=>{s.textContent=valores[i];});
+      const parcial = registros.some(r=>!r.inventario || !r.historico || !r.preventiva) || totais.semCondicoes;
+      status.textContent = parcial ? 'Parte dos registros não pôde ser consultada.' : 'Nenhuma pendência nos registros consultados.';
+      if (eq) {
+        const datas = registros[0]?.inventario?.materiais?.map(m=>m.ultima_conferencia).filter(Boolean).sort();
+        ultima.textContent = 'Última conferência: ' + (datas?.length ? data.format(new Date(datas.at(-1))) : datas ? 'sem registro' : 'dados indisponíveis');
+      }
+    }
+    const linhas = [];
+    for (const {e,historico,preventiva,inventario} of registros) {
+      for (const c of (historico?.cautelas || []).filter(c=>['aberta','parcial'].includes(c.situacao)).slice(0,3)) {
+        const a = link('Abrir cautela','cautelas.html',e.id,'lista-cautelas','btn alt');
+        const d = new URL(a.href);
+        d.searchParams.set('cautela',c.id);
+        a.href = d.href;
+        linhas.push(linha(c.situacao==='parcial'?'Devolução parcial':'Cautela aberta',e.nome+' · '+c.finalidade,null,null,a));
+      }
+      for (const o of (historico?.manutencao || []).filter(o=>o.pendente > 0).slice(0,2)) {
+        const a = link('Abrir ocorrência','operacao.html',e.id,'gestao-manutencao','btn alt');
+        const d = new URL(a.href);
+        d.searchParams.set('ocorrencia',o.id);
+        a.href = d.href;
+        linhas.push(linha(o.estado==='avaliacao'?'Material em avaliação':'Ocorrência de manutenção',e.nome+' · '+o.nome,null,null,a));
+      }
+      const agora = new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Sao_Paulo'}).format(new Date()).slice(0,7);
+      const metas = preventiva?.metas?.filter(m=>m.saldo>0 && m.mes.slice(0,7)<=agora).length || 0;
+      if (metas) linhas.push(linha('Metas pendentes',e.nome+' · '+fmt.format(metas),null,null,link('Ver metas','preventiva.html',e.id,'calendario','btn alt')));
+      for (const conferencia of (inventario?.conferencias || []).filter(c=>c.estado==='finalizada').slice(0,1)) {
+        const itens = await consulta('detalhar_conferencia',e,{p_id:conferencia.id}).catch(()=>[]);
+        if (itens.some(i=>Number(i.divergencia)!==0)) {
+          const a = link('Ver conferência','materiais.html',e.id,'escolher-conferencia','btn alt');
+          const d = new URL(a.href);
+          d.searchParams.set('conferencia',conferencia.id);
+          a.href = d.href;
+          linhas.push(linha('Divergência na última conferência',e.nome,null,null,a));
+        }
+      }
+    }
+    const pedidos = Array.isArray(registrosAcesso) ? registrosAcesso.filter(p=>p.status==='pendente' && (!eq || p.equipagem_id===eq.id)) : [];
+    if (pedidos.length) linhas.push(linha('Solicitações de acesso pendentes',fmt.format(pedidos.length)+' solicitação(ões)',null,null,link('Abrir administração','administracao.html',null,null,'btn alt')));
+    if (linhas.length) {
+      if (!status.textContent.startsWith('Parte')) status.textContent = '';
+      alertas.corpo.append(...linhas);
+    }
+  }
+  return { carregar };
+})();

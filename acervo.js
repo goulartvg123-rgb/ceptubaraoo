@@ -91,7 +91,8 @@ form.addEventListener('submit', async event => {
   }
 });
 
-CEP.rpc('contexto_equipagens').then(async ({ equipagens }) => {
+CEP.rpc('contexto_equipagens').then(async ({ geral, equipagens }) => {
+  CEPVisual.contexto({ geral, equipagens });
   const permitidas = equipagens.filter(e => ['administrador', 'operador'].includes(e.papel));
   administrativas = new Set(permitidas.filter(e => e.papel === 'administrador').map(e => e.id));
   if (!permitidas.length) {

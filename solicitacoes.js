@@ -5,10 +5,15 @@ const motivo = document.getElementById('justificativa');
 const historico = document.getElementById('historico');
 const enviar = form.querySelector('button');
 
+let contextoVisualConfigurado = false;
 async function atualizar() {
-  const [{ equipagens }, pedidos] = await Promise.all([
+  const [{ geral, equipagens }, pedidos] = await Promise.all([
     CEP.rpc('contexto_equipagens'), CEP.rpc('minhas_solicitacoes')
   ]);
+  if (!contextoVisualConfigurado) {
+    CEPVisual.contexto({ geral, equipagens });
+    contextoVisualConfigurado = true;
+  }
   const pendentes = new Set(pedidos.filter(pedido => pedido.status === 'pendente').map(pedido => pedido.equipagem_id));
   const elegiveis = equipagens.filter(e => e.papel === 'visitante' && !pendentes.has(e.id));
   seletor.replaceChildren(...elegiveis.map(e => new Option(e.nome, e.id)));

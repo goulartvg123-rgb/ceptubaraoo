@@ -44,3 +44,13 @@ Cada coluna mostra a mesma interface em uma resolução representativa. As captu
 ## Verificações
 
 Testes Playwright do protótipo nas três larguras cobrem navegação, abertura e recolhimento de menus, filtros da tabela, detalhes, calendário, identificação de motor indisponível e bloqueio visual por perfil. Foi verificada a ausência de transbordamento horizontal da página e de requisições do protótipo ao Supabase. As tabelas usam contêiner próprio para rolagem. Os filtros têm rótulos, a navegação indica o item ativo e há atalho de teclado para o conteúdo. O acesso por tecnologia assistiva em campo será validado na fase de integração.
+
+## Integração do layout aprovado
+
+O painel autenticado e os módulos de materiais, cautelas, manutenção, histórico, acervo, administração, solicitações e identificação passaram a usar a navegação e o cabeçalho aprovados. As telas de entrada e visita pública mantêm a composição própria. O protótipo continua disponível como referência com dados fictícios.
+
+As métricas do painel consultam as RPCs existentes dentro da equipagem autorizada. O contador de cautelas usa os registros retornados pelo histórico, com sinal de limite quando a consulta atinge o máximo da API. Dados inacessíveis ou indisponíveis recebem indicação de restrição ou ausência de resultado, sem serem confundidos com zero. O painel aponta para cautelas, ocorrências, metas, última conferência divergente e solicitações acessíveis ao perfil.
+
+O cadastro e a gestão de materiais mantêm suas regras existentes. Os filtros operam sobre a tabela e o calendário anual e mensal usa programação, metas, execuções e bloqueios existentes. As duas capacidades continuam calculadas pelo Bailey v12, com os resultados apresentados lado a lado. Os arquivos privados do motor, mapa e planilhas precisam ser disponibilizados no servidor autorizado para uso real. Galpões permanecem no fluxo Bailey legado quando disponível. Relatórios existentes continuam no histórico. O QR Code mantém o fluxo de identificação; a captura pela câmera não foi adicionada nesta integração.
+
+Não houve migração de banco, gravação de inventário nem ampliação de permissões para aplicar o layout.

@@ -2,8 +2,8 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Material-carga e conferências · CEP Tubarão</title><link rel="stylesheet" href="./conta.css">
-<script src="./sessao.js" defer></script><script src="./navegacao-piloto.js" defer></script><script src="./materiais.js" defer></script>
+<title>Material-carga e conferências · CEP Tubarão</title><link rel="stylesheet" href="./conta.css"><link rel="stylesheet" href="./visual-operacional.css">
+<script src="./sessao.js" defer></script><script src="./visual-operacional.js" defer></script><script src="./navegacao-piloto.js" defer></script><script src="./materiais.js" defer></script>
 </head>
 <body><main>
 <nav class="navegacao-piloto" aria-label="Módulos" data-navegacao-piloto><a href="./index.html">Página principal</a></nav>
@@ -13,6 +13,8 @@
 <section id="saldos" hidden>
 <h2>Saldos de materiais ativos</h2>
 <p id="aviso-presumido" hidden>Itens com saldo de origem presumida entram no uso do sistema pela carga documental. As quantidades exibidas incluem esse saldo e as alterações registradas. A conferência de quantidade não valida a condição de uso.</p>
+<div class="filters" aria-label="Filtros dos materiais"><label>Buscar material <input id="buscar-material" type="search" placeholder="Código ou nome"></label><label>Modelo do material <select id="filtrar-modelo"><option value="">Todos</option></select></label><label>Condição <select id="filtrar-condicao"><option value="">Todas</option><option value="apto">Apto livre</option><option value="cautelado">Cautelado</option><option value="avaliacao">Em avaliação</option><option value="manutencao">Em manutenção</option><option value="inservivel">Inservível</option><option value="perdido">Perdido</option></select></label></div>
+<p id="status-filtro-material" role="status"></p>
 <p class="orientacao-tabela">Em telas estreitas, deslize ou use as setas para ver todas as condições.</p>
 <div class="table-scroll" tabindex="0" role="region" aria-label="Saldos de materiais por condição"><table>
 <thead><tr><th>Código</th><th>Material</th><th>Modelo</th><th>Carga oficial</th><th>Físico no sistema</th><th>Apto livre no sistema</th><th>Cautelado</th><th>Em avaliação</th><th>Em manutenção</th><th>Inservível</th><th>Perdido</th></tr></thead>
