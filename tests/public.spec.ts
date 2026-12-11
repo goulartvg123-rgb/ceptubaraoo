@@ -73,3 +73,35 @@ test('saúde do servidor responde sem autenticação e sem detalhes do acervo', 
   expect(resposta.status()).toBe(200);
   expect(await resposta.json()).toEqual({ status: 'ok' });
 });
+
+test('fallback privado fornece apenas a simulação e exige autorização Bailey', async ({ request }) => {
+  const { servidor } = await import('../server.mjs');
+  const leituras: string[] = [];
+  const app = servidor({
+    privateDir: '',
+    autorizar: async token => token === 'Bearer bailey' ? 200 : 403,
+    lerRemoto: async (_token, arquivo) => {
+      leituras.push(arquivo);
+      return Buffer.from('Simulação fictícia');
+    },
+  });
+  try {
+    await new Promise<void>(resolve => app.listen(0, '127.0.0.1', resolve));
+    const endereco = app.address();
+    if (!endereco || typeof endereco === 'string') throw new Error('Porta indisponível');
+    const base = 'http://127.0.0.1:' + endereco.port;
+    expect((await request.get(base + '/privado/bailey')).status()).toBe(401);
+    expect((await request.get(base + '/privado/bailey', { headers: { Authorization: 'Bearer outro' } })).status()).toBe(403);
+    const opts = { headers: { Authorization: 'Bearer bailey' } };
+    expect((await request.get(base + '/privado/planilha-bailey', opts)).status()).toBe(503);
+    expect(leituras).toEqual([]);
+    const resposta = await request.get(base + '/privado/bailey', opts);
+    expect(resposta.status()).toBe(200);
+    expect(resposta.headers()['cache-control']).toBe('no-store');
+    expect(await resposta.text()).toBe('Simulação fictícia');
+    expect(leituras).toEqual(['simulacao-v12.html']);
+  } finally {
+    app.closeAllConnections();
+    await new Promise<void>(resolve => app.close(() => resolve()));
+  }
+});

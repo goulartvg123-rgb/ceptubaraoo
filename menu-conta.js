@@ -53,7 +53,7 @@ async function carregarConta() {
       }
     }
     CEPVisual.atualizar({ usuario, geral, equipagens, selecionada });
-    PainelCEP.carregar({ equipagens, geral }).catch(() => {
+    PainelCEP.carregar({ equipagens, geral, usuario }).catch(() => {
       const painel = document.getElementById('painel-operacional');
       const aviso = document.createElement('p');
       aviso.setAttribute('role','status');

@@ -2,6 +2,8 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { gunzip } from 'node:zlib';
+import { promisify } from 'node:util';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
 const supabase = process.env.CEP_SUPABASE_URL || 'https://motfcjpncjqrkdwvxihw.supabase.co';
@@ -40,8 +42,36 @@ async function autorizarRPC(authorization, rpc) {
   return (await response.json()) === true ? 200 : 403;
 }
 
+const expandir = promisify(gunzip);
+
+async function lerArquivoBailey(authorization, filename) {
+  async function lerParte(parte) {
+    const resposta = await fetch(urlSupabase.origin + '/rest/v1/rpc/ler_arquivo_bailey', {
+      method: 'POST',
+      headers: { apikey, Authorization: authorization, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ p_arquivo: filename, p_parte: parte }),
+      signal: AbortSignal.timeout(12000),
+    });
+    if (!resposta.ok) throw new Error('Parte do arquivo indisponível');
+    const dados = await resposta.json();
+    if (!dados || !Number.isInteger(dados.total) || dados.total < 1 || dados.total > 16 ||
+        typeof dados.base64 !== 'string' || !dados.base64.length) throw new Error('Arquivo incompleto');
+    return { total: dados.total, bytes: Buffer.from(dados.base64, 'base64') };
+  }
+  const primeira = await lerParte(0);
+  const partes = [primeira.bytes];
+  for (let inicio = 1; inicio < primeira.total; inicio += 4) {
+    const lote = await Promise.all(Array.from({ length: Math.min(4, primeira.total - inicio) },
+      (_, indice) => lerParte(inicio + indice)));
+    if (lote.some(parte => parte.total !== primeira.total)) throw new Error('Arquivo inconsistente');
+    partes.push(...lote.map(parte => parte.bytes));
+  }
+  return expandir(Buffer.concat(partes), { maxOutputLength: 16 * 1024 * 1024 });
+}
+
 export function servidor({ privateDir = process.env.CEP_PRIVATE_DIR, autorizar = token => autorizarRPC(token, 'autorizar_arquivo_bailey'),
-  autorizarInstrumentos = token => autorizarRPC(token, 'autorizar_instrumentos_piloto') } = {}) {
+  autorizarInstrumentos = token => autorizarRPC(token, 'autorizar_instrumentos_piloto'),
+  lerRemoto = lerArquivoBailey } = {}) {
   return createServer(async (request, response) => {
     if (process.env.CEP_LOG_REQUESTS === '1') {
       response.once('finish', () => {
@@ -69,8 +99,12 @@ export function servidor({ privateDir = process.env.CEP_PRIVATE_DIR, autorizar =
         const [filename, contentType, instrumento] = privateFiles[path];
         const status = await (instrumento ? autorizarInstrumentos : autorizar)(authorization);
         if (status !== 200) return responder(status);
-        if (!privateDir) return responder(503);
-        const content = await readFile(join(privateDir, filename));
+        const local = privateDir ? await readFile(join(privateDir, filename)).catch(erro => {
+          if (erro.code !== 'ENOENT') throw erro;
+          return null;
+        }) : null;
+        if (!local && filename !== 'bailey.html') return responder(503);
+        const content = local || await lerRemoto(authorization, 'simulacao-v12.html');
         response.setHeader('Vary', 'Authorization');
         response.setHeader('Content-Type', contentType);
         response.setHeader('Content-Disposition', 'attachment; filename="' + basename(filename) + '"');

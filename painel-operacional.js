@@ -41,7 +41,10 @@ const PainelCEP = (() => {
     });
     return { area, slots };
   }
-  function resumoCapacidade(equipagens) {
+  function resumoCapacidade(equipagens, usuario) {
+    let simulacao;
+    try { simulacao = JSON.parse(sessionStorage.getItem('cep-bailey-ultima-simulacao')); } catch {}
+
     const {sec,corpo} = cartao('Capacidade operacional por equipagem','capacidade-painel');
     corpo.classList.add('linhas-capacidade');
     for (const eq of equipagens) {
@@ -57,7 +60,12 @@ const PainelCEP = (() => {
         par.append(criar('dt','',rotulo),criar('dd','','Em aberto'));
         indicacoes.append(par);
       }
-      item.append(cabecalho,indicacoes,link('Ver capacidade de '+eq.nome,'capacidade.html',eq.id,null,'btn alt'));
+      item.append(cabecalho,indicacoes);
+      if (bailey && acesso && usuario?.id && simulacao?.usuario === usuario.id && simulacao.equipagem === eq.id) {
+        item.append(criar('p','empty','Última simulação nesta sessão · ' +
+          [simulacao.modelo, simulacao.config, simulacao.vao + ' pés', 'Classe solicitada ' + simulacao.classe, simulacao.conclusao].join(' · ')));
+      }
+      item.append(link('Ver capacidade de '+eq.nome,'capacidade.html',eq.id,null,'btn alt'));
       corpo.append(item);
     }
     if (!equipagens.length) corpo.append(criar('p','empty','Nenhuma equipagem disponível para esta conta.'));
@@ -65,7 +73,7 @@ const PainelCEP = (() => {
   }
   const selecionada = new URL(location.href).searchParams.get('equipagem');
 
-  async function carregar({ equipagens, geral }) {
+  async function carregar({ equipagens, geral, usuario }) {
     const autorizadas = equipagens.filter(operavel);
     const eq = equipagens.find(e=>e.id===selecionada);
     const escopo = eq ? autorizadas.filter(e=>e.id===eq.id) : autorizadas;
@@ -95,7 +103,8 @@ const PainelCEP = (() => {
         linha('Conferências','Contagens físicas',null,null,link('Abrir conferências','materiais.html',eq.id,'form-conferencia','btn alt')),
         linha('Manutenção','Calendário e metas',null,null,link('Abrir manutenção','preventiva.html',eq.id,null,'btn alt')),
         linha('Cautelas','Emissões e devoluções',null,null,link('Abrir cautelas','cautelas.html',eq.id,null,'btn alt')),
-        linha('Acervo e empregos','Documentos e missões',null,null,link('Abrir acervo','acervo.html',eq.id,null,'btn alt')));
+        linha('Acervo e empregos','Documentos e missões',null,null,link('Abrir acervo','acervo.html',eq.id,null,'btn alt')),
+        linha('Histórico e relatórios','Registros operacionais e impressão',null,null,link('Abrir histórico','operacao.html',eq.id,null,'btn alt')));
     } else if (eq) {
       dados.corpo.append(criar('p','empty','Sua conta não possui acesso operacional a esta equipagem.'));
     } else {
@@ -108,7 +117,7 @@ const PainelCEP = (() => {
     alertas.corpo.append(status);
     const resto = criar('div','grid');
     const pilha = criar('div','stack');
-    pilha.append(resumoCapacidade(eq ? [eq] : equipagens),alertas.sec);
+    pilha.append(resumoCapacidade(eq ? [eq] : equipagens, usuario),alertas.sec);
     resto.append(dados.sec,pilha);
     destino.replaceChildren(hero,met.area,resto);
     if (eq && !podePainel) ultima.textContent = 'Última conferência: acesso restrito';

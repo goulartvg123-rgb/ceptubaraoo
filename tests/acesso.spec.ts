@@ -601,3 +601,24 @@ test('painel lista a capacidade de cada equipagem e Gestão abre páginas própr
     await expect(page).toHaveURL(new RegExp('/'+rota+'\\.html(?:\\?|$)'));
   }
 });
+
+test('simulação independente aparece no painel sem preencher a capacidade oficial', async ({ page }) => {
+  await simularSessao(page, 'administrador');
+  await page.route('**/privado/bailey', async route => {
+    const arquivo = process.env.CEP_SIMULACAO_BAILEY;
+    const body = arquivo ? await readFile(arquivo, 'utf8') : `<html data-motor="v12-simulacao">
+      <button onclick="parent.postMessage({tipo:'cep-bailey-simulacao',modelo:'M2',config:'DS',vao:50,
+      classe:25,conclusao:'Cenário de teste'},new URL(document.baseURI).origin)">Calcular</button></html>`;
+    await route.fulfill({ contentType: 'text/html', body });
+  });
+  await page.goto('./capacidade.html?equipagem=' + equipagem.id);
+  await page.getByRole('button', { name: 'Capacidade Operacional Bailey' }).click();
+  const motor = page.frameLocator('#motor-bailey');
+  await motor.getByRole('button', { name: /Calcular/ }).click();
+  if (process.env.CEP_SIMULACAO_BAILEY) await expect(motor.locator('#v12-result table')).toBeVisible();
+  await expect.poll(() => page.evaluate(() => sessionStorage.getItem('cep-bailey-ultima-simulacao'))).not.toBeNull();
+  await page.goto('./index.html');
+  const bailey = page.locator('#capacidade-painel article').filter({hasText:'Ponte Bailey'});
+  await expect(bailey).toContainText('Última simulação nesta sessão');
+  await expect(bailey.getByText('Em aberto', { exact: true })).toHaveCount(2);
+});

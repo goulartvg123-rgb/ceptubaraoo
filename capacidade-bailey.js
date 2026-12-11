@@ -10,13 +10,14 @@ const CEPCapacidade = (() => {
     try {
       const documento = await (await CEP.arquivo('./privado/bailey')).text();
       if (equipagemBailey !== escopo) return;
+      const independente = documento.includes('data-motor="v12-simulacao"');
       motor.srcdoc = documento
         .replace('<html lang="pt-BR">', '<html lang="pt-BR" class="sessao-confirmada legado-bailey">')
         .replace('<script src="menu-conta.js" defer></script>', '<style>#menu-conta{display:none!important}</style>') + '<script src="bailey-integracao.js"></script>';
       motor.hidden = false;
       document.getElementById('aviso-legado').hidden = false;
-      document.getElementById('baixar-bailey').hidden = false;
-      document.getElementById('exportar-legado').hidden = equipagemBailey.papel !== 'administrador';
+      document.getElementById('baixar-bailey').hidden = independente;
+      document.getElementById('exportar-legado').hidden = independente || equipagemBailey.papel !== 'administrador';
       document.getElementById('comparar-bailey').hidden = false;
       statusBailey.textContent = '';
       motor.scrollIntoView({ block: 'start' });
@@ -53,7 +54,10 @@ const CEPCapacidade = (() => {
       if (!janela.document.getElementById('m-config')) throw new Error('Selecione Capacidade Operacional dentro do motor Bailey.');
       const [{ materiais }, respostaMapa] = await Promise.all([
         CEP.rpc('consultar_material_carga', { p_equipagem: escopo.id }),
-        CEP.arquivo('./privado/mapa-bailey'),
+        CEP.arquivo('./privado/mapa-bailey').catch(erro => {
+          if (erro.status === 503) throw new Error('A comparação com a carga oficial aguarda o mapa Bailey validado.');
+          throw erro;
+        }),
       ]);
       const mapa = await respostaMapa.json();
       if (equipagemBailey !== escopo) return;
@@ -122,6 +126,27 @@ const CEPCapacidade = (() => {
       botao.disabled = false;
     }
   });
+  window.addEventListener('message', async evento => {
+    const escopo = equipagemBailey;
+    const dados = evento.data;
+    if (!escopo || motor.hidden || evento.origin !== location.origin || evento.source !== motor.contentWindow
+      || dados?.tipo !== 'cep-bailey-simulacao' || !['M1', 'M2'].includes(dados.modelo)
+      || typeof dados.config !== 'string' || dados.config.length > 24
+      || !Number.isInteger(dados.vao) || dados.vao < 30 || dados.vao > 210 || dados.vao % 10
+      || !Number.isSafeInteger(dados.classe) || dados.classe < 1
+      || typeof dados.conclusao !== 'string' || !dados.conclusao || dados.conclusao.length > 240) return;
+    try {
+      const usuario = await CEP.user();
+      if (!usuario?.id || equipagemBailey !== escopo) return;
+      const { modelo, config, vao, classe, conclusao } = dados;
+      sessionStorage.setItem('cep-bailey-ultima-simulacao', JSON.stringify({
+        usuario: usuario.id, equipagem: escopo.id, modelo, config, vao, classe, conclusao,
+      }));
+    } catch {
+      // A simulação continua disponível na calculadora se a sessão ou o armazenamento falhar.
+    }
+  });
+
   function configurar(equipagem) {
     equipagemBailey = equipagem;
     const abrir = document.getElementById('abrir-bailey');

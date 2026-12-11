@@ -79,7 +79,9 @@ const CEP = (() => {
       const access = await token();
       if (!access) throw new Error('Sessão encerrada. Entre novamente.');
       const response = await fetch(caminho, { headers: { Authorization: 'Bearer ' + access }, cache: 'no-store' });
-      if (!response.ok) throw new Error(response.status === 503 ? 'Arquivo privado indisponível neste ambiente.' : 'Acesso ao arquivo negado.');
+      if (!response.ok) throw Object.assign(
+        new Error(response.status === 503 ? 'Arquivo privado indisponível neste ambiente.' : 'Acesso ao arquivo negado.'),
+        { status: response.status });
       return response;
     },
     arquivoBase64: async arquivo => {
@@ -102,6 +104,7 @@ const CEP = (() => {
     logout: async () => {
       const session = stored();
       sessionStorage.removeItem(storageKey);
+      sessionStorage.removeItem('cep-bailey-ultima-simulacao');
       if (session?.access_token) await request('/auth/v1/logout?scope=local', {}, session.access_token);
     }
   };
