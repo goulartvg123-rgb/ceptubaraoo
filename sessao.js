@@ -105,6 +105,7 @@ const CEP = (() => {
       const session = stored();
       sessionStorage.removeItem(storageKey);
       sessionStorage.removeItem('cep-bailey-ultima-simulacao');
+      sessionStorage.removeItem('cep-bailey-cenario-inventario');
       if (session?.access_token) await request('/auth/v1/logout?scope=local', {}, session.access_token);
     }
   };

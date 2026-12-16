@@ -138,6 +138,11 @@ test('operador consulta saldos e carrega Bailey pela rota protegida', async ({ p
     expect(entradas.map(e => e.disponivel)).toEqual([20, 15]);
     expect(entradas[0].scenario).toEqual(entradas[1].scenario);
     expect(await page.evaluate(() => localStorage.getItem('pontes-v3'))).toBe(estadoAnterior);
+    await expect(page.getByRole('button', { name: 'Imprimir relatório de capacidade' })).toBeVisible();
+    await page.goto('./index.html');
+    const painel = page.locator('#capacidade-painel');
+    await expect(painel.getByText('Recalculado com o material-carga')).toBeVisible();
+    await expect(painel.locator('dd').first()).toContainText('Classe na condição');
   } else {
     await expect(frame.getByRole('heading', { name: 'Calculadora de teste' })).toBeVisible();
   }
@@ -324,6 +329,18 @@ test('Administrador Geral cadastra e vincula militar', async ({ page }) => {
   await page.getByLabel('Conta para vincular').selectOption('conta-hml');
   await page.getByRole('button', { name: 'Vincular militar à conta' }).click();
   await expect(page.getByText('Conta vinculada.')).toBeVisible();
+});
+
+test('manutenção abre o ano do link e identifica calendário vazio', async ({ page }) => {
+  await page.route(base + '/rest/v1/rpc/consultar_preventiva', route => {
+    expect(route.request().postDataJSON().p_ano).toBe(2027);
+    return route.fulfill({ json: { administracao: true, materiais: [], agenda: [], metas: [], bloqueios: [], execucoes: [] } });
+  });
+  await simularSessao(page, 'administrador');
+  await page.goto('./preventiva.html?ano=2027#metas');
+  await expect(page.getByLabel('Ano', { exact: true })).toHaveValue('2027');
+  await expect(page.getByRole('status').filter({ hasText: 'O banco ativo não tem registros' })).toContainText('2027');
+  await expect(page.getByRole('heading', { name: 'Metas por componente' })).toBeVisible();
 });
 
 test('calendário mensal destaca meta e saldo por componente', async ({ page }) => {

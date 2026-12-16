@@ -77,3 +77,8 @@ body.cep-operacional{background:var(--canvas);color:var(--ink);line-height:1.5}
 .leitor-qr video{display:block;width:100%;max-height:48dvh;background:#16241d}
 .leitor-qr input{max-width:100%}
 #abas-preventiva [aria-current]{font-weight:700;text-decoration:underline}
+
+@media print {
+  body.cep-imprimir-capacidade main > :not(#comparacao-bailey),
+  body.cep-imprimir-capacidade #comparacao-bailey .nao-imprimir {display:none}
+}

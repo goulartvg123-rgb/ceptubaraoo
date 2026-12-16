@@ -53,7 +53,8 @@ const PainelCEP = (() => {
       const estado = bailey ? acesso ? 'Aguardando cálculo validado' : 'Consulta operacional restrita' : 'Em aberto · sem motor validado';
       const item = criar('article','resumo-capacidade-equipagem');
       const cabecalho = criar('div','row');
-      cabecalho.append(criar('strong','',eq.nome),criar('span','pill tail '+(bailey && acesso?'warn':'info'),estado));
+      const status = criar('span','pill tail '+(bailey && acesso?'warn':'info'),estado);
+      cabecalho.append(criar('strong','',eq.nome), status);
       const indicacoes = criar('dl','resumo-capacidade-valores');
       for (const rotulo of ['Referência','Operacional imediata']) {
         const par = criar('div');
@@ -61,6 +62,23 @@ const PainelCEP = (() => {
         indicacoes.append(par);
       }
       item.append(cabecalho,indicacoes);
+      if (bailey && acesso && usuario?.id) {
+        const detalhe = criar('p','empty');
+        detalhe.hidden = true;
+        item.append(detalhe);
+        CEPCapacidade.calcularNoPainel(eq, usuario).then(resultado => {
+          const [referencia, imediata] = indicacoes.querySelectorAll('dd');
+          referencia.textContent = resultado.referencia;
+          imediata.textContent = resultado.imediata;
+          status.textContent = resultado.usaSaldoPresumido ? 'Estimativa com saldo presumido' : 'Recalculado com o material-carga';
+          const c = resultado.selecao;
+          detalhe.textContent = [c.model, c.config, c.span + ' pés', 'Classe solicitada ' + c.desired].join(' · ');
+          detalhe.hidden = false;
+        }).catch(erro => {
+          detalhe.textContent = erro.message;
+          detalhe.hidden = false;
+        });
+      }
       if (bailey && acesso && usuario?.id && simulacao?.usuario === usuario.id && simulacao.equipagem === eq.id) {
         item.append(criar('p','empty','Última simulação nesta sessão · ' +
           [simulacao.modelo, simulacao.config, simulacao.vao + ' pés', 'Classe solicitada ' + simulacao.classe, simulacao.conclusao].join(' · ')));

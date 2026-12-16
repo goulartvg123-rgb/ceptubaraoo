@@ -2,6 +2,66 @@ const CEPCapacidade = (() => {
   let equipagemBailey;
   const motor = document.getElementById('motor-bailey');
   const statusBailey = document.getElementById('status-bailey');
+  const chaveCenario = 'cep-bailey-cenario-inventario';
+  function documentoMotor(documento) {
+    return documento
+      .replace('<html lang="pt-BR">', '<html lang="pt-BR" class="sessao-confirmada legado-bailey">')
+      .replace('<script src="menu-conta.js" defer></script>', '<style>#menu-conta{display:none!important}</style>')
+      + '<script src="bailey-integracao.js"></script>';
+  }
+  async function consultarMapa() {
+    try {
+      return await (await CEP.arquivo('./privado/mapa-bailey')).json();
+    } catch (erro) {
+      if (erro.status === 503) throw new Error('A comparação com a carga oficial aguarda o mapa Bailey validado.');
+      throw erro;
+    }
+  }
+  function resumir(resultado) {
+    return ['Classe na condição ' + resultado.H21, resultado.H24, resultado.H25].filter(Boolean).join(' · ');
+  }
+
+  async function calcularNoPainel(eq, usuario) {
+    const mapa = await consultarMapa();
+    let salvo;
+    try { salvo = JSON.parse(sessionStorage.getItem(chaveCenario)); } catch {}
+    if (!salvo || salvo.usuario !== usuario?.id || salvo.equipagem !== eq.id) {
+      throw new Error('Selecione um cenário na calculadora e compare com o saldo Supabase.');
+    }
+    const [{ materiais }, resposta] = await Promise.all([
+      CEP.rpc('consultar_material_carga', { p_equipagem: eq.id }), CEP.arquivo('./privado/bailey'),
+    ]);
+    const quadro = document.createElement('iframe');
+    quadro.hidden = true;
+    quadro.title = 'Motor Bailey para atualização do painel';
+    quadro.srcdoc = documentoMotor(await resposta.text());
+    try {
+      await new Promise((resolve, reject) => {
+        const limite = setTimeout(() => reject(new Error('O motor Bailey não respondeu.')), 10000);
+        quadro.addEventListener('load', () => { clearTimeout(limite); resolve(); }, { once: true });
+        document.body.append(quadro);
+      });
+      const janela = quadro.contentWindow;
+      for (const [campo, valor] of Object.entries({
+        config: salvo.cenario.config, span: salvo.cenario.span, vehicle: salvo.cenario.vehicle,
+        floor: salvo.cenario.floor, model: salvo.cenario.model, condition: salvo.cenario.condition,
+        desired: salvo.cenario.desired,
+      })) {
+        const controle = janela.document.getElementById('m-' + campo);
+        if (!controle) throw new Error('O motor Bailey não disponibilizou o cenário.');
+        controle.value = valor;
+      }
+      janela.document.querySelectorAll('[data-rate]').forEach(campo => {
+        const taxa = salvo.cenario.rates[campo.dataset.rate];
+        if (typeof taxa === 'number') campo.value = taxa * 100;
+      });
+      const { referencia, imediata, selecao, usaSaldoPresumido } = janela.calcularCapacidadeSupabase(materiais, mapa);
+      return { referencia: resumir(referencia), imediata: resumir(imediata), selecao, usaSaldoPresumido };
+    } finally {
+      quadro.remove();
+    }
+  }
+
   document.getElementById('abrir-bailey').addEventListener('click', async event => {
     const botao = event.currentTarget;
     const escopo = equipagemBailey;
@@ -11,9 +71,7 @@ const CEPCapacidade = (() => {
       const documento = await (await CEP.arquivo('./privado/bailey')).text();
       if (equipagemBailey !== escopo) return;
       const independente = documento.includes('data-motor="v12-simulacao"');
-      motor.srcdoc = documento
-        .replace('<html lang="pt-BR">', '<html lang="pt-BR" class="sessao-confirmada legado-bailey">')
-        .replace('<script src="menu-conta.js" defer></script>', '<style>#menu-conta{display:none!important}</style>') + '<script src="bailey-integracao.js"></script>';
+      motor.srcdoc = documentoMotor(documento);
       motor.hidden = false;
       document.getElementById('aviso-legado').hidden = false;
       document.getElementById('baixar-bailey').hidden = independente;
@@ -51,21 +109,31 @@ const CEPCapacidade = (() => {
     try {
       const janela = motor.contentWindow;
       if (!janela.document.getElementById('m-config')) throw new Error('Selecione Capacidade Operacional dentro do motor Bailey.');
-      const [{ materiais }, respostaMapa] = await Promise.all([
+      const [{ materiais }, mapa, usuario] = await Promise.all([
         CEP.rpc('consultar_material_carga', { p_equipagem: escopo.id }),
-        CEP.arquivo('./privado/mapa-bailey').catch(erro => {
-          if (erro.status === 503) throw new Error('A comparação com a carga oficial aguarda o mapa Bailey validado.');
-          throw erro;
-        }),
+        consultarMapa(),
+        CEP.user(),
       ]);
-      const mapa = await respostaMapa.json();
       if (equipagemBailey !== escopo) return;
       const { referencia, imediata, selecao, usaSaldoPresumido } = janela.calcularCapacidadeSupabase(materiais, mapa);
+      if (usuario?.id) {
+        try {
+          sessionStorage.setItem(chaveCenario, JSON.stringify({ usuario: usuario.id, equipagem: escopo.id, cenario: selecao }));
+        } catch {}
+      }
       const titulo = document.createElement('h2');
       titulo.textContent = 'Capacidade de referência e imediata';
       const contexto = document.createElement('p');
       contexto.textContent = [selecao.model, selecao.config, selecao.span + ' pés', 'Classe desejada ' + selecao.desired].join(' · ');
-      comparacao.replaceChildren(titulo, contexto);
+      const imprimir = document.createElement('button');
+      imprimir.type = 'button';
+      imprimir.className = 'nao-imprimir';
+      imprimir.textContent = 'Imprimir relatório de capacidade';
+      imprimir.addEventListener('click', () => {
+        document.body.classList.add('cep-imprimir-capacidade');
+        try { window.print(); } finally { document.body.classList.remove('cep-imprimir-capacidade'); }
+      });
+      comparacao.replaceChildren(titulo, contexto, imprimir);
       if (usaSaldoPresumido) {
         const aviso = document.createElement('p');
         aviso.textContent = 'Estimativa provisória: o saldo operacional inclui material de origem presumida.';
@@ -78,7 +146,7 @@ const CEPCapacidade = (() => {
         const rotulo = document.createElement('h3');
         rotulo.textContent = nome;
         const resumo = document.createElement('p');
-        resumo.textContent = ['Classe na condição ' + resultado.H21, resultado.H24, resultado.H25].filter(Boolean).join(' · ');
+        resumo.textContent = resumir(resultado);
         const card = document.createElement('article');
         card.className = 'card';
         card.append(rotulo,resumo);
@@ -183,5 +251,5 @@ const CEPCapacidade = (() => {
     statusBailey.textContent = '';
   }
 
-  return { configurar };
+  return { configurar, calcularNoPainel };
 })();

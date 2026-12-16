@@ -8,7 +8,9 @@ let dadosAno;
 let idRegistro;
 const meses = new Intl.DateTimeFormat('pt-BR', { month: 'long', timeZone: 'UTC' });
 for (let i = 0; i < 12; i++) mes.add(new Option(meses.format(new Date(Date.UTC(2000, i, 1))), String(i + 1).padStart(2, '0')));
-ano.value = new Intl.DateTimeFormat('pt-BR', { year: 'numeric', timeZone: 'America/Sao_Paulo' }).format(new Date());
+const anoDoLink = new URL(location.href).searchParams.get('ano');
+ano.value = /^\d{4}$/.test(anoDoLink) && Number(anoDoLink) >= 1900 && Number(anoDoLink) <= 2200
+  ? anoDoLink : new Intl.DateTimeFormat('pt-BR', { year: 'numeric', timeZone: 'America/Sao_Paulo' }).format(new Date());
 const periodicidades = { M: 'Mensal', T: 'Trimestral', S: 'Semestral', A: 'Anual' };
 const rotulos = { meta: 'Meta de componente', agenda: 'Programação', bloqueio: 'Bloqueio de datas',
   execucao: 'Execução preventiva', ocorrencia: 'Abertura de ocorrência' };
@@ -163,7 +165,8 @@ async function carregar() {
     form.elements.p_material.replaceChildren(...dadosAno.materiais.map(m => new Option(m.codigo + ' · ' + m.nome, m.id)));
     campos();
     render();
-    statusPreventiva.textContent = '';
+    statusPreventiva.textContent = ['agenda', 'metas', 'bloqueios', 'execucoes'].every(tipo => !dadosAno[tipo].length)
+      ? 'O banco ativo não tem registros de manutenção para esta equipagem em ' + ano.value + '.' : '';
   } catch (error) {
     dadosAno = null;
     mostrarAba();
@@ -204,7 +207,13 @@ eq.addEventListener('change', () => {
   el('resultado-preventiva').textContent = '';
   carregar();
 });
-ano.addEventListener('change', carregar);
+ano.addEventListener('change', () => {
+  if (!ano.value || !ano.checkValidity()) return;
+  const url = new URL(location.href);
+  url.searchParams.set('ano', ano.value);
+  history.replaceState(null, '', url);
+  carregar();
+});
 mes.addEventListener('change', render);
 
 CEP.rpc('contexto_equipagens').then(({ geral, equipagens }) => {
