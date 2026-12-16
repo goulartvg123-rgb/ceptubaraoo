@@ -11,7 +11,13 @@ const CEPCapacidade = (() => {
   }
   async function consultarMapa() {
     try {
-      return await (await CEP.arquivo('./privado/mapa-bailey')).json();
+      const mapa = await (await CEP.arquivo('./privado/mapa-bailey')).json();
+      if (mapa?.parcial === true && Array.isArray(mapa.vinculos)) {
+        const quantidade = mapa.vinculos.length;
+        throw new Error('Mapa Bailey parcial com ' + quantidade +
+          ' vínculos. Confirme o modelo e confira os saldos dos componentes pendentes antes do cálculo operacional.');
+      }
+      return mapa;
     } catch (erro) {
       if (erro.status === 503) throw new Error('A comparação com a carga oficial aguarda o mapa Bailey validado.');
       throw erro;

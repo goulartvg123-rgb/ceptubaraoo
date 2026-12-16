@@ -103,8 +103,9 @@ export function servidor({ privateDir = process.env.CEP_PRIVATE_DIR, autorizar =
           if (erro.code !== 'ENOENT') throw erro;
           return null;
         }) : null;
-        if (!local && filename !== 'bailey.html') return responder(503);
-        const content = local || await lerRemoto(authorization, 'simulacao-v12.html');
+        const remoto = { 'bailey.html': 'simulacao-v12.html', 'mapa-bailey.json': 'mapa-bailey.json' }[filename];
+        if (!local && !remoto) return responder(503);
+        const content = local || await lerRemoto(authorization, remoto);
         response.setHeader('Vary', 'Authorization');
         response.setHeader('Content-Type', contentType);
         response.setHeader('Content-Disposition', 'attachment; filename="' + basename(filename) + '"');

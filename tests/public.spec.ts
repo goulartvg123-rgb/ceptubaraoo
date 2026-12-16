@@ -74,7 +74,7 @@ test('saúde do servidor responde sem autenticação e sem detalhes do acervo', 
   expect(await resposta.json()).toEqual({ status: 'ok' });
 });
 
-test('fallback privado fornece apenas a simulação e exige autorização Bailey', async ({ request }) => {
+test('fallback privado fornece simulação e mapa apenas com autorização Bailey', async ({ request }) => {
   const { servidor } = await import('../server.mjs');
   const leituras: string[] = [];
   const app = servidor({
@@ -82,7 +82,7 @@ test('fallback privado fornece apenas a simulação e exige autorização Bailey
     autorizar: async token => token === 'Bearer bailey' ? 200 : 403,
     lerRemoto: async (_token, arquivo) => {
       leituras.push(arquivo);
-      return Buffer.from('Simulação fictícia');
+      return Buffer.from(arquivo === 'mapa-bailey.json' ? '{"parcial":true,"vinculos":[]}' : 'Simulação fictícia');
     },
   });
   try {
@@ -99,7 +99,13 @@ test('fallback privado fornece apenas a simulação e exige autorização Bailey
     expect(resposta.status()).toBe(200);
     expect(resposta.headers()['cache-control']).toBe('no-store');
     expect(await resposta.text()).toBe('Simulação fictícia');
-    expect(leituras).toEqual(['simulacao-v12.html']);
+    expect((await request.get(base + '/privado/mapa-bailey')).status()).toBe(401);
+    expect((await request.get(base + '/privado/mapa-bailey', { headers: { Authorization: 'Bearer outro' } })).status()).toBe(403);
+    const mapa = await request.get(base + '/privado/mapa-bailey', opts);
+    expect(mapa.status()).toBe(200);
+    expect(mapa.headers()['cache-control']).toBe('no-store');
+    expect(await mapa.json()).toEqual({ parcial: true, vinculos: [] });
+    expect(leituras).toEqual(['simulacao-v12.html', 'mapa-bailey.json']);
   } finally {
     app.closeAllConnections();
     await new Promise<void>(resolve => app.close(() => resolve()));
