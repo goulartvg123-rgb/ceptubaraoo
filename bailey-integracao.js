@@ -99,14 +99,17 @@ window.calcularCapacidadeSupabase = (materiais, documentoMapa, { classes = false
   const selecao = lerCenarioBailey();
   if (!regraQnt && !mapa.some(item => item.modelo === selecao.model)) throw new Error('O modelo selecionado não tem mapa documentado.');
 
+  const calculoReferencia = BaileyCalculate(V12, referencia, selecao);
+  const calculoImediato = BaileyCalculate(V12, imediata, selecao);
   return {
     selecao,
     classesReferencia: classes && regraQnt ? procurarClassesAptas(V12, referencia, selecao) : null,
     classesImediata: classes && regraQnt ? procurarClassesAptas(V12, imediata, selecao) : null,
     usaSaldoPresumido: mapa.some(({ codigo, modelo }) =>
       modelo === selecao.model && porCodigo.get(codigo).saldo_inicial_presumido && porCodigo.get(codigo).apto > 0),
-    referencia: BaileyCalculate(V12, referencia, selecao).result,
-    imediata: BaileyCalculate(V12, imediata, selecao).result,
+    referencia: calculoReferencia.result,
+    imediata: calculoImediato.result,
+    materialImediato: calculoImediato.material ?? [],
   };
 };
 

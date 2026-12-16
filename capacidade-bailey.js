@@ -50,6 +50,74 @@ const CEPCapacidade = (() => {
     ].filter(Boolean).join(' · ');
   }
 
+  function relacaoMaterial(pagina, material) {
+    const secao = pagina.createElement('section');
+    secao.className = 'bailey-relacao';
+    const titulo = pagina.createElement('h3');
+    titulo.textContent = 'Material para o cenário selecionado';
+    secao.append(titulo);
+    const quantidade = valor => Number.isSafeInteger(valor) && valor >= 0 ? valor : null;
+    const formato = valor => valor === null ? '—' : String(valor);
+    const itens = material.map(peca => ({
+      nome: peca.A, montagem: quantidade(peca.B), aptos: quantidade(peca.C),
+      reserva: quantidade(peca.K), total: quantidade(peca.L),
+      faltaMontagem: quantidade(peca.O), faltaReserva: quantidade(peca.P),
+      obrigatorio: peca.I === 'OBRIGATÓRIO',
+    })).filter(item => item.montagem > 0 || item.total > 0);
+    if (!itens.length) {
+      const mensagem = pagina.createElement('p');
+      mensagem.textContent = 'O motor não forneceu quantidades de montagem para esta combinação. Confira os critérios no resultado do cenário.';
+      secao.append(mensagem);
+      return secao;
+    }
+
+    const diagnostico = pagina.createElement('ul');
+    const area = pagina.createElement('div');
+    area.className = 'table-scroll';
+    const tabela = pagina.createElement('table');
+    tabela.setAttribute('aria-label', 'Quantidades e faltas por peça');
+    const linhaCabecalho = tabela.createTHead().insertRow();
+    for (const nome of ['Peça', 'Montagem', 'Reserva adicional', 'Total necessário', 'Apto e livre', 'Falta']) {
+      const coluna = pagina.createElement('th');
+      coluna.scope = 'col';
+      coluna.textContent = nome;
+      linhaCabecalho.append(coluna);
+    }
+    const corpo = tabela.createTBody();
+    for (const item of itens) {
+      const falta = item.total !== null && item.aptos !== null
+        ? Math.max(0, item.total - item.aptos) : item.faltaMontagem > 0 ? item.faltaMontagem : null;
+      const situacao = item.aptos === null ? 'Saldo não informado' : falta !== null ? formato(falta) : 'Reserva não avaliada';
+      const linha = corpo.insertRow();
+      if (falta > 0) {
+        linha.className = 'bailey-material-em-falta';
+        const motivo = [];
+        if (item.faltaMontagem > 0) motivo.push(item.faltaMontagem + ' para montagem');
+        if (item.faltaReserva > 0) motivo.push(item.faltaReserva + ' para reserva');
+        const ponto = pagina.createElement('li');
+        ponto.textContent = item.nome + ' · faltam ' + falta +
+          (motivo.length ? ' (' + motivo.join(' e ') + ')' : '') +
+          (item.obrigatorio ? ' · peça obrigatória' : '');
+        diagnostico.append(ponto);
+      }
+      const nome = pagina.createElement('th');
+      nome.scope = 'row';
+      nome.textContent = item.nome;
+      linha.append(nome);
+      for (const valor of [item.montagem, item.reserva, item.total, item.aptos].map(formato).concat(situacao)) {
+        linha.insertCell().textContent = valor;
+      }
+    }
+    if (diagnostico.childElementCount) {
+      const faltas = pagina.createElement('h4');
+      faltas.textContent = 'Faltas identificadas';
+      secao.append(faltas, diagnostico);
+    }
+    area.append(tabela);
+    secao.append(area);
+    return secao;
+  }
+
   async function calcularNoPainel(eq, usuario) {
     const mapa = await consultarMapa();
     let salvo;
@@ -171,7 +239,7 @@ const CEPCapacidade = (() => {
         CEP.user(),
       ]);
       if (equipagemBailey !== escopo) return;
-      const { referencia, imediata, classesReferencia, classesImediata, selecao, usaSaldoPresumido } =
+      const { referencia, imediata, materialImediato, classesReferencia, classesImediata, selecao, usaSaldoPresumido } =
         janela.calcularCapacidadeSupabase(materiais, mapa, { classes: true });
       preencherCartoes({ referencia: resumirClasses(classesReferencia, referencia), imediata: resumirClasses(classesImediata, imediata),
         selecao, usaSaldoPresumido });
@@ -181,7 +249,19 @@ const CEPCapacidade = (() => {
         apta.textContent = 'Capacidade operacional imediata · ' + resumirClasses(classesImediata, imediata);
         const selecionado = janela.document.createElement('p');
         selecionado.textContent = 'Cenário avaliado · ' + resumir(imediata);
-        resultadoMotor.replaceChildren(apta, selecionado);
+        resultadoMotor.replaceChildren(apta, selecionado, relacaoMaterial(janela.document, materialImediato));
+        const imprimirLista = janela.document.createElement('button');
+        imprimirLista.type = 'button';
+        imprimirLista.textContent = 'Imprimir relatório do cálculo';
+        imprimirLista.addEventListener('click', () => comparacao.querySelector('.nao-imprimir')?.click());
+        resultadoMotor.append(imprimirLista);
+        if (!janela.document.getElementById('estilo-material-bailey')) {
+          const estilo = janela.document.createElement('link');
+          estilo.id = 'estilo-material-bailey';
+          estilo.rel = 'stylesheet';
+          estilo.href = './visual-operacional.css';
+          janela.document.head.append(estilo);
+        }
       }
       if (usuario?.id) {
         try {
@@ -191,7 +271,11 @@ const CEPCapacidade = (() => {
       const titulo = document.createElement('h2');
       titulo.textContent = 'Capacidade de referência e imediata';
       const contexto = document.createElement('p');
-      contexto.textContent = [selecao.model, selecao.config, selecao.span + ' pés', 'Classe desejada ' + selecao.desired].join(' · ');
+      const metros = (selecao.span * .3048).toLocaleString('pt-BR', { maximumFractionDigits: 2 });
+      contexto.textContent = ['Ponte Bailey v12', selecao.model, 'Configuração ' + selecao.config,
+        selecao.span + ' pés (' + metros + ' m)', 'Classe solicitada ' + selecao.desired,
+        selecao.floor, selecao.vehicle, { N: 'Condição normal', C: 'Condição com cautela', R: 'Condição com risco' }[selecao.condition],
+      ].filter(Boolean).join(' · ');
       const imprimir = document.createElement('button');
       imprimir.type = 'button';
       imprimir.className = 'nao-imprimir';
@@ -234,6 +318,7 @@ const CEPCapacidade = (() => {
         card.append(resumo);
         resultados.append(card);
       }
+      comparacao.append(relacaoMaterial(document, materialImediato));
       comparacao.hidden = false;
       statusBailey.textContent = '';
     } catch (error) {

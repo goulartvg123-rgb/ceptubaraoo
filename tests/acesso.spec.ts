@@ -749,7 +749,13 @@ test('Qnt sem modelo alimenta apenas M2 e a barra móvel abre a calculadora', as
                             AA37:'DS_60_N', AK37:'TRANSCRITO E CONFERIDO', AF37:10 };
        window.BaileyCalculate = (_planilha,saldo,cenario)=>{
          const q = saldo.groups['bailey-9|'+cenario.model].pool.available;
-         return {result:{H21:q, H24:q>=cenario.desired?'VIÁVEL COM RESERVA':'DÉFICIT MONTAGEM', H22:q>=cenario.desired?'ATENDE':'NÃO ATENDE'}};
+         return {
+           result:{H21:q, H24:q>=cenario.desired?'VIÁVEL COM RESERVA':'DÉFICIT MONTAGEM', H22:q>=cenario.desired?'ATENDE':'NÃO ATENDE'},
+           material:[
+             {A:'Pranchão', B:12, C:q, I:'OBRIGATÓRIO', K:3, L:15, O:Math.max(0,12-q), P:Math.max(0,15-Math.max(12,q))},
+             {A:'Pino', B:4, C:10, I:'OBRIGATÓRIO', K:1, L:5, O:0, P:0},
+           ],
+         };
        };
        </script></body></html>`,
   }));
@@ -774,6 +780,25 @@ test('Qnt sem modelo alimenta apenas M2 e a barra móvel abre a calculadora', as
   await expect(calculadora.getByText('Quantidades manuais', {exact:true})).toBeHidden();
   await calculadora.getByRole('button', { name:'Calcular com material disponível' }).click();
   await expect(calculadora.locator('#v12-result')).toContainText('Sem classe apta comprovada');
+  const tabela = calculadora.getByRole('table', { name:'Quantidades e faltas por peça' });
+  const pranchao = tabela.getByRole('row', { name:'Pranchão 12 3 15 0 15' });
+  await expect(pranchao).toHaveClass('bailey-material-em-falta');
+  await expect(tabela.getByRole('row', { name:'Pino 4 1 5 10 0' })).not.toHaveClass('bailey-material-em-falta');
+  await expect(calculadora.getByText(/Pranchão · faltam 15 \(12 para montagem e 3 para reserva\)/)).toBeVisible();
+  await page.evaluate(() => {
+    window.print = () => {
+      document.body.dataset.impressao = String(document.body.classList.contains('cep-imprimir-capacidade'));
+    };
+  });
+  await calculadora.getByRole('button', {name:'Imprimir relatório do cálculo'}).click();
+  await expect(page.locator('body')).toHaveAttribute('data-impressao', 'true');
+  await page.emulateMedia({media:'print'});
+  await page.locator('body').evaluate(el => el.classList.add('cep-imprimir-capacidade'));
+  await expect(page.locator('#comparacao-bailey').getByRole('row', { name:'Pranchão 12 3 15 0 15' })).toBeVisible();
+  await expect(page.locator('#motor-bailey')).toBeHidden();
+  await expect(page.locator('#comparacao-bailey')).toContainText('Classe solicitada 25');
+  await page.emulateMedia({media:'screen'});
+  await page.locator('body').evaluate(el => el.classList.remove('cep-imprimir-capacidade'));
   await expect(page.locator('#comparacao-bailey .card').first()).toContainText('Classe na condição 0');
   const frame = await page.locator('#motor-bailey').boundingBox();
   const principal = await page.locator('main').boundingBox();

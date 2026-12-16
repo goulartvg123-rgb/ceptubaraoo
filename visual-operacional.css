@@ -80,7 +80,7 @@ body.cep-operacional{background:var(--canvas);color:var(--ink);line-height:1.5}
 
 @media print {
   body.cep-imprimir-capacidade main > :not(#comparacao-bailey),
-  body.cep-imprimir-capacidade #comparacao-bailey .nao-imprimir {display:none}
+  body.cep-imprimir-capacidade #comparacao-bailey .nao-imprimir {display:none!important}
 }
 
 .cep-operacional #motor-bailey:not([hidden]){display:block;width:100%;height:78dvh;min-height:32rem;border:1px solid var(--line);border-radius:.6rem}
@@ -95,3 +95,16 @@ body.cep-operacional{background:var(--canvas);color:var(--ink);line-height:1.5}
 }
 
 .cep-operacional .classe-operacional,.cep-operacional .resumo-capacidade-valores dd{font-weight:700;line-height:1.45}
+
+.bailey-relacao .table-scroll{overflow-x:auto}
+.bailey-relacao table{width:100%;border-collapse:collapse}
+.bailey-relacao thead th{white-space:normal}
+.bailey-relacao .bailey-material-em-falta > *{color:#9d1c1c;background:#fff1f0;font-weight:700}
+@media print{
+  #comparacao-bailey .split{display:block}
+  #comparacao-bailey .bailey-material-em-falta{print-color-adjust:exact}
+  #comparacao-bailey .bailey-relacao .table-scroll{overflow:visible}
+  #comparacao-bailey .bailey-relacao table{min-width:0;font-size:9pt}
+  #comparacao-bailey .bailey-relacao thead{display:table-header-group}
+  #comparacao-bailey .bailey-relacao th,#comparacao-bailey .bailey-relacao td{padding:.25rem}
+}
