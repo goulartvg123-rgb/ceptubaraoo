@@ -35,3 +35,19 @@ test('meta nula e zero não têm percentual e a execução pode exceder a meta',
   assert.deepEqual(apurarMeta(380, 400), { estado: 'concluida', saldo: 0, percentual: 100 });
   assert.deepEqual(apurarMeta(380, 190), { estado: 'em_execucao', saldo: 190, percentual: 50 });
 });
+
+test('T25–T30 exercitam as distribuições e os exemplos oficiais de descarga', () => {
+  assert.deepEqual(distribuirCotas(177, 12).cotas, [...Array(9).fill(15), 14, 14, 14]);
+  assert.deepEqual(redistribuirAposFechamento(25, 30, Array(11).fill(25)).cotas, [20, ...Array(10).fill(25)]);
+  assert.deepEqual(redistribuirAposFechamento(25, 31, Array(11).fill(25)).cotas, [...Array(5).fill(25), ...Array(6).fill(24)]);
+  assert.deepEqual(redistribuirAposFechamento(25, 20, Array(11).fill(25)).cotas, [...Array(5).fill(26), ...Array(6).fill(25)]);
+  assert.deepEqual(distribuirCotas(80, 3).cotas, [27, 27, 26]);
+  for (const [jaAtendida, meta, saldo] of [[0, 270, 90], [15, 285, 105], [30, 300, 120]]) {
+    assert.deepEqual(calcularDescarga(300, 300, 30, jaAtendida), { carga: 270, meta });
+    assert.equal(apurarMeta(meta, 180).saldo, saldo);
+  }
+});
+
+test('próxima cota zero não absorve excedente e o saldo é redistribuído', () => {
+  assert.deepEqual(redistribuirAposFechamento(25, 30, [0, 25, 25]).cotas, [15, 15, 15]);
+});
