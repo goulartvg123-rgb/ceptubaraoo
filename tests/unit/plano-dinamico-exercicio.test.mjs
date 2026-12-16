@@ -60,3 +60,23 @@ test('meta inicial de componente incorporado em outubro ocupa apenas os meses de
   const resultado = apurarExercicio(chave, 80, [], 9, undefined, 10);
   assert.deepEqual(resultado.meses.map(m => m.cota), [...Array(9).fill(0), 27, 27, 26]);
 });
+
+test('T03: incorporação reativa meta cumprida e inclui outubro aberto', () => {
+  const resultado = apurarExercicio(chave, 340, [registro('feito', '2026-09-30', 300)],
+    9, undefined, 1, [{ data: '2026-10-31', variacao: 40 }]);
+  assert.equal(resultado.executado, 300);
+  assert.equal(resultado.saldo, 40);
+  assert.deepEqual(resultado.cotasOriginais, Array(12).fill(25));
+  assert.deepEqual(resultado.meses.slice(9).map(m => m.cota), [14, 13, 13]);
+});
+
+test('T30: descarga preserva a execução e ajusta somente a cota do mês aberto e as seguintes', () => {
+  const registros = [registro('exec', '2026-09-29', 180)];
+  const anterior = apurarExercicio(chave, 300, registros, 9);
+  const resultado = apurarExercicio(chave, 285, registros, 9, undefined, 1,
+    [{ data: '2026-10-20', variacao: -15 }]);
+  assert.equal(resultado.executado, 180);
+  assert.equal(resultado.saldo, 105);
+  assert.deepEqual(resultado.meses.slice(0, 9), anterior.meses.slice(0, 9));
+  assert.deepEqual(resultado.meses.slice(9).map(m => m.cota), [35, 35, 35]);
+});

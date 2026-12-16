@@ -30,6 +30,12 @@ for (const campo of [buscaMaterial,filtroModelo,filtroCondicao]) campo.addEventL
 const ficha = el('ficha-material');
 const selecaoMaterial = el('lancamento-material').elements.p_material;
 const lancamento = selecaoMaterial.form;
+const parcelasDescarga = el('parcelas-descarga');
+function mostrarParcelasDescarga() {
+  parcelasDescarga.hidden = parcelasDescarga.disabled = lancamento.elements.p_tipo.value !== 'descarga';
+}
+lancamento.elements.p_tipo.addEventListener('change', mostrarParcelasDescarga);
+lancamento.addEventListener('reset', () => queueMicrotask(mostrarParcelasDescarga));
 const pedido = new URL(location.href).searchParams.get('material');
 let materialDaFicha;
 let fotoDaFicha;
@@ -73,6 +79,21 @@ function vincularCarga(form, rpc, numeros, mensagem, status = el('resultado-carg
     if (form === lancamento && !materialDaFicha) return;
     const { comprovante, ...dados } = Object.fromEntries(new FormData(form));
     if (form === lancamento) dados.p_material = materialDaFicha.id;
+    const descarga = form === lancamento && dados.p_tipo === 'descarga';
+    if (descarga) {
+      dados.p_parcelas = {};
+      delete dados.p_tipo;
+      for (const periodo of ['M', 'T', 'S', 'A']) {
+        const atendidas = dados['atendidas_' + periodo];
+        const vinculadas = dados['vinculadas_' + periodo];
+        if (atendidas !== '' && (periodo === 'M' || vinculadas !== '')) {
+          dados.p_parcelas[periodo] = { atendidas: Number(atendidas) };
+          if (periodo !== 'M') dados.p_parcelas[periodo].vinculadas = Number(vinculadas);
+        }
+        delete dados['atendidas_' + periodo];
+        delete dados['vinculadas_' + periodo];
+      }
+    }
     for (const nome of numeros) dados[nome] = Number(dados[nome]);
     const campos = [...form.elements, seletor];
     campos.forEach(campo => { campo.disabled = true; });
@@ -90,7 +111,7 @@ function vincularCarga(form, rpc, numeros, mensagem, status = el('resultado-carg
         throw new Error('A quantidade apta inicial não pode ultrapassar a carga oficial.');
       }
       await anexarComprovante(equipagem, dados.p_documento, comprovante);
-      const salvo = await CEP.rpc(rpc, { p_equipagem: equipagem, p_id: id, ...dados });
+      const salvo = await CEP.rpc(descarga ? 'lancar_descarga_com_plano' : rpc, { p_equipagem: equipagem, p_id: id, ...dados });
       if (rpc === 'cadastrar_material' && typeof salvo === 'string' && salvo) {
         location.assign(urlMateriais(salvo));
         return;
@@ -103,6 +124,7 @@ function vincularCarga(form, rpc, numeros, mensagem, status = el('resultado-carg
       status.textContent = error.message;
     } finally {
       campos.forEach(campo => { campo.disabled = false; });
+      if (form === lancamento) mostrarParcelasDescarga();
     }
   });
 }

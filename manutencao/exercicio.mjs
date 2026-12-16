@@ -2,7 +2,7 @@ import { apurarMeta, distribuirCotas, redistribuirAposFechamento } from './calcu
 
 // Recebe somente lançamentos vigentes e elegíveis para a meta (inspeção de
 // cobertura ou intervenção específica), após aplicar revisões e exclusões.
-export function apurarExercicio(chave, meta, lancamentos, mesesEncerrados, cotasArquivadas, mesInicio = 1) {
+export function apurarExercicio(chave, meta, lancamentos, mesesEncerrados, cotasArquivadas, mesInicio = 1, ajustes = []) {
   const { equipagem, componente, periodicidade, exercicio } = chave;
   if (!Number.isInteger(exercicio) || exercicio < 1 || exercicio > 9999 ||
       !['M', 'T', 'S', 'A'].includes(periodicidade) || !equipagem || !componente ||
@@ -39,8 +39,9 @@ export function apurarExercicio(chave, meta, lancamentos, mesesEncerrados, cotas
 
   const total = execucao.reduce((soma, valor) => soma + valor, 0);
   const resumo = apurarMeta(meta, total);
-  const cotasOriginais = meta === null ? Array(12).fill(null) :
-    [...Array(mesInicio - 1).fill(0), ...distribuirCotas(meta, 13 - mesInicio).cotas];
+  const metaInicial = meta === null ? null : meta - ajustes.reduce((soma, ajuste) => soma + ajuste.variacao, 0);
+  const cotasOriginais = metaInicial === null ? Array(12).fill(null) :
+    [...Array(mesInicio - 1).fill(0), ...distribuirCotas(metaInicial, 13 - mesInicio).cotas];
   let cotas = [...cotasOriginais];
   if (mesesEncerrados === 12) {
     if (!Array.isArray(cotasArquivadas) || cotasArquivadas.length !== 12 ||
@@ -48,10 +49,29 @@ export function apurarExercicio(chave, meta, lancamentos, mesesEncerrados, cotas
       throw new RangeError('Informe as cotas arquivadas do exercício encerrado.');
     }
     cotas = [...cotasArquivadas];
-  } else if (meta > 0) {
-    for (let mes = mesInicio - 1; mes < mesesEncerrados; mes++) {
-      const futuras = redistribuirAposFechamento(cotas[mes], execucao[mes], cotas.slice(mes + 1)).cotas;
-      cotas.splice(mes + 1, futuras.length, ...futuras);
+  } else if (metaInicial !== null) {
+    let metaVigente = metaInicial;
+    let anteriores = execucao.slice(0, mesInicio - 1).reduce((soma, valor) => soma + valor, 0);
+    for (let mes = mesInicio - 1; mes <= mesesEncerrados; mes++) {
+      const prefixo = ano + '-' + String(mes + 1).padStart(2, '0');
+      const mudancas = ajustes.filter(ajuste => ajuste.data.startsWith(prefixo));
+      if (mudancas.length) {
+        metaVigente += mudancas.reduce((soma, ajuste) => soma + ajuste.variacao, 0);
+        const ultimaData = mudancas.at(-1).data;
+        const noMesAntesDaMudanca = [...conhecidos.values()].reduce((soma, registro) =>
+          registro.dataExecucao.startsWith(prefixo) && registro.dataExecucao <= ultimaData
+            ? soma + registro.quantidade : soma, 0);
+        const saldoAjustado = Math.max(0, metaVigente - anteriores - noMesAntesDaMudanca);
+        const restantes = distribuirCotas(saldoAjustado, 12 - mes).cotas;
+        // O quadro mensal exibe a cota completa, incluindo o que já foi executado neste mês.
+        restantes[0] += noMesAntesDaMudanca;
+        cotas.splice(mes, restantes.length, ...restantes);
+      }
+      if (mes < mesesEncerrados) {
+        const futuras = redistribuirAposFechamento(cotas[mes], execucao[mes], cotas.slice(mes + 1)).cotas;
+        cotas.splice(mes + 1, futuras.length, ...futuras);
+        anteriores += execucao[mes];
+      }
     }
   }
   return {

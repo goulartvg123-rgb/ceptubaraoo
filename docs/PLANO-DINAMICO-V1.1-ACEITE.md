@@ -28,3 +28,11 @@ A migração `20261216235053_inicializar_cobertura_por_carga_oficial.sql` permit
 A migração e o cenário `plano_dinamico_cobertura.sql` passaram em PostgreSQL local com esquema de dependências. Passaram 17 testes unitários e dois cenários Playwright focados com RPC simulada. O teste de navegador confirmou a confirmação administrativa e a atualização do calendário. O cenário SQL conferiu autorização, data inicial, trilha, carga zero, escopo e reenvio.
 
 Esta etapa entrega a inicialização pelo painel. A atualização de metas existentes por incorporação ou descarga, a abertura automática dos exercícios, o arquivamento e o reprocessamento físico são etapas separadas. Ainda falta a restauração de um esquema isolado completo para homologar o conjunto. O Supabase e o site remotos não receberam alterações.
+
+## Alterações oficiais de carga
+
+A migração `20261216235437_recalcular_metas_por_carga_oficial.sql` integra incorporações e descargas registradas depois da inicialização da meta. A incorporação aumenta a meta mensal sem criar demanda específica automaticamente. Na descarga, a ficha do material envia a declaração de parcelas da obrigação para as periodicidades aplicáveis. Na mensal, todo o lote descarregado pertence ao universo de cobertura. Nas demais, a quantidade vinculada é informada separadamente. A redução corresponde à parcela vinculada que ainda não foi atendida. A validação da carga, a declaração, a mudança de meta e a trilha são transacionais.
+
+O calendário usa as revisões de meta para redistribuir o saldo a partir do mês do movimento, incluindo esse mês quando aberto. As execuções não são alteradas. Para o corte dentro do mês, a apuração usa datas civis e inclui as execuções do dia da alteração. A origem da data é o registro documental da carga.
+
+Passaram 19 testes unitários, quatro cenários de navegador com respostas simuladas e o teste SQL do gatilho em esquema isolado de dependências. O cenário SQL cobre incorporação, rejeição de descarga sem parcelas e redução por periodicidade. O fluxo completo da RPC com a carga oficial ainda deve ser verificado no esquema completo. A retificação documental, o arquivamento anual automático e o reprocessamento físico histórico seguem fora desta entrega. Nenhuma migração foi aplicada remotamente.

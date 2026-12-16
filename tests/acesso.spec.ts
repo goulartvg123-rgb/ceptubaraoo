@@ -1064,3 +1064,33 @@ test('administrador inicializa a meta mensal pela carga e o calendário recarreg
   await expect(page.locator('#plano-dinamico').getByRole('cell', { name: '300', exact: true }).first()).toBeVisible();
   await expect(gerar).toBeHidden();
 });
+
+test('descarga oficial envia as parcelas informadas por periodicidade', async ({ page }) => {
+  const material = { id: 'peca-hml', codigo: 'HML', nome: 'Peça HML', carga: 300, fisico: 250, apto: 250 };
+  await page.route(base + '/rest/v1/rpc/consultar_material_carga', route =>
+    route.fulfill({ json: { materiais: [material], conferencias: [] } }));
+  await page.route(base + '/rest/v1/rpc/registrar_comprovante_material', route => route.fulfill({ json: null }));
+  await page.route(base + '/rest/v1/rpc/lancar_descarga_com_plano', route => {
+    expect(route.request().postDataJSON()).toMatchObject({
+      p_material: material.id, p_quantidade: 30,
+      p_parcelas: { M: { atendidas: 15 }, T: { vinculadas: 10, atendidas: 5 } },
+    });
+    return route.fulfill({ json: route.request().postDataJSON().p_id });
+  });
+  await page.route(base + '/rest/v1/rpc/referencia_material', route => route.fulfill({ json: null }));
+  await simularSessao(page, 'administrador', true);
+  await page.goto('./materiais.html?equipagem=' + equipagem.id + '&material=' + material.id);
+  await page.getByText('Alterar carga ou saldo desta peça', { exact: true }).click();
+  await page.getByLabel('Tipo de alteração').selectOption('descarga');
+  await page.getByLabel('Quantidade da alteração').fill('30');
+  await page.getByLabel('Mensal · já atendida', { exact: true }).fill('15');
+  await page.getByLabel('Trimestral · vinculada').fill('10');
+  await page.getByLabel('Trimestral · já atendida').fill('5');
+  await page.getByLabel('Documento da alteração').fill('HML descarga');
+  await page.getByLabel('Justificativa da alteração').fill('Homologação sem gravação remota');
+  await page.locator('#lancamento-material input[name=comprovante]').setInputFiles({
+    name: 'hml.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n%%EOF'),
+  });
+  await page.getByRole('button', { name: 'Registrar alteração' }).click();
+  await expect(page.getByText('Alteração registrada.')).toBeVisible();
+});
