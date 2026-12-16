@@ -12,16 +12,8 @@
 <section id="selecao" hidden><label>Equipagem <select id="equipagem"></select></label></section>
 <section id="saldos" hidden>
 <h2>Saldos de materiais ativos</h2>
-<p id="aviso-presumido" hidden>Itens com saldo de origem presumida entram no uso do sistema pela carga documental. As quantidades exibidas incluem esse saldo e as alterações registradas. A conferência de quantidade não valida a condição de uso.</p>
-<div class="filters" aria-label="Filtros dos materiais"><label>Buscar material <input id="buscar-material" type="search" placeholder="Código ou nome"></label><label>Modelo do material <select id="filtrar-modelo"><option value="">Todos</option></select></label><label>Condição <select id="filtrar-condicao"><option value="">Todas</option><option value="apto">Apto livre</option><option value="cautelado">Cautelado</option><option value="avaliacao">Em avaliação</option><option value="manutencao">Em manutenção</option><option value="inservivel">Inservível</option><option value="perdido">Perdido</option></select></label></div>
-<p id="status-filtro-material" role="status"></p>
-<p class="orientacao-tabela">Em telas estreitas, deslize ou use as setas para ver todas as condições.</p>
-<div class="table-scroll" tabindex="0" role="region" aria-label="Saldos de materiais por condição"><table>
-<thead><tr><th>Código</th><th>Material</th><th>Modelo</th><th>Carga oficial</th><th>Físico no sistema</th><th>Apto livre no sistema</th><th>Cautelado</th><th>Em avaliação</th><th>Em manutenção</th><th>Inservível</th><th>Perdido</th></tr></thead>
-<tbody id="materiais"></tbody>
-</table></div>
 <div id="gestao-carga" hidden>
-<h2>Gestão documental da carga e do saldo</h2>
+<h2>Adicionar materiais</h2>
 <p id="resultado-carga" role="status"></p>
 <details><summary>Cadastrar material</summary>
 <form id="cadastro-material">
@@ -44,21 +36,17 @@
 <button type="submit" disabled>Lançar lote presumido</button>
 </form>
 </details>
-<details id="sessao-lancamento"><summary>Lançar alteração documentada</summary>
-<form id="lancamento-material">
-<label>Material <select name="p_material" required></select></label>
-<label>Tipo de alteração <select name="p_tipo">
-<option value="incorporacao">Incorporação na carga oficial</option><option value="descarga">Descarga da carga oficial</option>
-<option value="retificacao">Retificação para nova carga oficial</option><option value="ajuste_entrada">Entrada no saldo apto</option>
-<option value="ajuste_saida">Saída do saldo apto</option>
-</select></label>
-<label>Quantidade <input name="p_quantidade" type="number" min="0" max="2147483647" step="1" required></label>
-<label>Documento da alteração <input name="p_documento" required maxlength="200"></label>
-<label>Justificativa da alteração <textarea name="p_justificativa" required maxlength="1000" rows="2"></textarea></label>
-<button type="submit">Registrar alteração</button>
-</form>
-</details>
+
 </div>
+
+<p id="aviso-presumido" hidden>Itens com saldo de origem presumida entram no uso do sistema pela carga documental. As quantidades exibidas incluem esse saldo e as alterações registradas. A conferência de quantidade não valida a condição de uso.</p>
+<div class="filters" aria-label="Filtros dos materiais"><label>Buscar material <input id="buscar-material" type="search" placeholder="Código ou nome"></label><label>Modelo do material <select id="filtrar-modelo"><option value="">Todos</option></select></label><label>Condição <select id="filtrar-condicao"><option value="">Todas</option><option value="apto">Apto livre</option><option value="cautelado">Cautelado</option><option value="avaliacao">Em avaliação</option><option value="manutencao">Em manutenção</option><option value="inservivel">Inservível</option><option value="perdido">Perdido</option></select></label></div>
+<p id="status-filtro-material" role="status"></p>
+<p class="orientacao-tabela">Em telas estreitas, deslize ou use as setas para ver todas as condições.</p>
+<div class="table-scroll" tabindex="0" role="region" aria-label="Saldos de materiais por condição"><table>
+<thead><tr><th>Código</th><th>Material</th><th>Modelo</th><th>Carga oficial</th><th>Físico no sistema</th><th>Apto livre no sistema</th><th>Cautelado</th><th>Em avaliação</th><th>Em manutenção</th><th>Inservível</th><th>Perdido</th></tr></thead>
+<tbody id="materiais"></tbody>
+</table></div>
 <form id="form-conferencia" hidden>
 <h2>Registrar conferência física</h2>
 <p>Informe as contagens dos itens conferidos. A conferência registra as divergências em relação à carga oficial.</p>
@@ -81,6 +69,47 @@
 <tbody id="itens-conferencia"></tbody>
 </table></div>
 </div>
+</section>
+<section id="ficha-material" hidden aria-labelledby="nome-ficha-material">
+<p><a id="voltar-materiais" href="./materiais.html">Voltar à lista de materiais</a></p>
+<h2 id="nome-ficha-material"></h2>
+<p id="identidade-ficha-material"></p>
+<dl id="saldos-ficha-material" class="ficha-saldos"></dl>
+<p id="conferencia-ficha-material"></p>
+<p id="resultado-ficha-material" role="status"></p>
+<details id="sessao-lancamento" hidden><summary>Alterar carga ou saldo desta peça</summary>
+<form id="lancamento-material">
+<input type="hidden" name="p_material">
+<label>Tipo de alteração <select name="p_tipo">
+<option value="incorporacao">Incorporação na carga oficial</option><option value="descarga">Descarga da carga oficial</option>
+<option value="retificacao">Corrigir a quantidade da carga oficial</option><option value="ajuste_entrada">Adicionar ao saldo apto</option>
+<option value="ajuste_saida">Retirar do saldo apto</option>
+</select></label>
+<label><span id="rotulo-quantidade-material">Quantidade</span> <input name="p_quantidade" type="number" min="0" max="2147483647" step="1" required></label>
+<label>Documento da alteração <input name="p_documento" required maxlength="200"></label>
+<label>Justificativa da alteração <textarea name="p_justificativa" required maxlength="1000" rows="2"></textarea></label>
+<button type="submit">Registrar alteração</button>
+</form>
+</details>
+<details id="conferir-ficha-material" hidden>
+<summary>Conferir quantidade física</summary>
+<form id="form-conferencia-ficha">
+<label>Quantidade contada <input name="contada" type="number" min="0" max="2147483647" step="1" required></label>
+<button type="submit">Registrar conferência desta peça</button>
+</form>
+</details>
+<section aria-labelledby="titulo-referencia-material">
+<h3 id="titulo-referencia-material">Foto e manual</h3>
+<p id="referencia-ficha-material" role="status"></p>
+<img id="foto-ficha-material" hidden alt="">
+<details id="gerir-referencia-material" hidden>
+<summary>Vincular foto ou manual do acervo</summary>
+<form id="form-referencia-material">
+<label>Referência do acervo <select name="registro" required></select></label>
+<button type="submit">Vincular à peça</button>
+</form>
+</details>
+</section>
 </section>
 <p><a href="./entrada.html">Página de entrada</a></p>
 </main></body></html>

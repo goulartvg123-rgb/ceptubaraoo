@@ -17,7 +17,7 @@ test('painel acessado diretamente exige sessão', async ({ page }) => {
 });
 
 test('servidor protege arquivos Bailey e não publica a árvore do repositório', async ({ request }) => {
-  for (const path of ['./privado/bailey', './privado/planilha-bailey', './privado/conferencia-bailey', './privado/validacao-mapa-bailey']) {
+  for (const path of ['./privado/bailey', './privado/planilha-bailey', './privado/conferencia-bailey', './privado/validacao-mapa-bailey', './privado/manual-fichas-bailey']) {
     expect((await request.get(path)).status()).toBe(401);
   }
   for (const path of ['./Motor_Bailey_Editavel_v12.xlsx', './.git/config', './server.mjs']) {

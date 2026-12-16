@@ -295,8 +295,9 @@ test('administrador cadastra material com carga oficial e saldo apto conferido n
   await page.getByLabel('Documento de origem', { exact: true }).fill('HML-01');
   await page.getByLabel('Justificativa de cadastro').fill('HML documento fictício');
   await page.getByRole('button', { name: 'Cadastrar material' }).click();
-  await expect(page.getByText('Material cadastrado.', { exact: true })).toBeVisible();
-  await expect(page.getByRole('row', { name: /HML Material fictício.*10 8 7 1/ })).toBeVisible();
+  await expect(page).toHaveURL(/material=m-1$/);
+  await expect(page.getByRole('heading', { name: 'Material fictício' })).toBeVisible();
+  await expect(page.locator('#saldos-ficha-material dd').first()).toHaveText('10');
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });
 
@@ -803,4 +804,71 @@ test('Qnt sem modelo alimenta apenas M2 e a barra móvel abre a calculadora', as
   const frame = await page.locator('#motor-bailey').boundingBox();
   const principal = await page.locator('main').boundingBox();
   expect(frame!.width / principal!.width).toBeGreaterThan(.85);
+});
+
+test('ficha de peça fixa o material no lançamento e mostra a foto do acervo', async ({ page }) => {
+  let carga = 15;
+  const itens = () => [
+    { id:'travessa', codigo:'BAILEY-TRAVESSA-M2', nome:'Travessa Bailey', modelo:'M2', carga, fisico:12, apto:10 },
+    { id:'pranchao', codigo:'P', nome:'Pranchão', modelo:'M2', carga:20, fisico:20, apto:20 },
+  ];
+  await page.route(base + '/rest/v1/rpc/consultar_material_carga', r=>r.fulfill({json:{materiais:itens(), conferencias:[]}}));
+  await page.route(base + '/rest/v1/rpc/lancar_material', r=>{
+    const dados = r.request().postDataJSON();
+    expect(dados).toMatchObject({p_material:'travessa',p_quantidade:17,p_tipo:'retificacao',p_equipagem:equipagem.id});
+    carga=17;
+    return r.fulfill({json:dados.p_id});
+  });
+  await page.route(base + '/rest/v1/rpc/registrar_conferencia_fisica', r=>{
+    expect(r.request().postDataJSON()).toMatchObject({p_tipo:'parcial',p_itens:[{material_id:'travessa',contada:12}]});
+    return r.fulfill({json:'conferencia-hml'});
+  });
+  let vinculada = false;
+  await page.route(base + '/rest/v1/rpc/referencia_material', r=>r.fulfill({
+    json:vinculada ? {id:'foto',titulo:'Foto do manual da travessa',referencia:'p. 12',tipo_anexo:'image/png'} : null,
+  }));
+  await page.route(base + '/rest/v1/rpc/consultar_acervo', r=>r.fulfill({
+    json:[{id:'foto',titulo:'Foto do manual da travessa',tipo:'foto'}],
+  }));
+  await page.route(base + '/rest/v1/rpc/vincular_referencia_material', r=>{
+    expect(r.request().postDataJSON()).toMatchObject({p_material:'travessa',p_registro:'foto'});
+    vinculada=true;
+    return r.fulfill({status:204});
+  });
+  await page.route(base + '/rest/v1/rpc/acervo_anexo', r=>r.fulfill({
+    json:{tipo:'image/png',base64:'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aZ1kAAAAASUVORK5CYII='},
+  }));
+  await page.route('**/privado/manual-fichas-bailey', r=>r.fulfill({
+    json:{fichas:{'BAILEY-TRAVESSA-M2':{paginas:[14]}},paginas:{'14':'/9j/4AAQSkZJRgABAQAAAQABAAD/2Q=='}},
+  }));
+  await simularSessao(page, 'administrador');
+  await page.goto('./materiais.html');
+  await expect(page.getByText('Alterar carga ou saldo desta peça')).toBeHidden();
+  await page.getByRole('link', {name:'Travessa Bailey',exact:true}).click();
+  await expect(page).toHaveURL(/equipagem=equipagem-bailey&material=travessa$/);
+  await expect(page.getByRole('heading', {name:'Travessa Bailey'})).toBeVisible();
+  await expect(page.getByRole('img', {name:'Manual Bailey T 5-277 M2 · PDF p. 14'})).toBeVisible();
+  await page.getByText('Alterar carga ou saldo desta peça', {exact:true}).click();
+  await page.getByLabel('Tipo de alteração').selectOption('retificacao');
+  await page.getByLabel('Nova quantidade da carga oficial').fill('17');
+  await page.getByLabel('Documento da alteração').fill('Documento HML');
+  await page.getByLabel('Justificativa da alteração').fill('Conferência de homologação');
+  await page.getByRole('button', {name:'Registrar alteração'}).click();
+  await expect(page.getByText('Alteração registrada.')).toBeVisible();
+  await expect(page.locator('#saldos-ficha-material dd').first()).toHaveText('17');
+  await page.getByText('Conferir quantidade física', {exact:true}).click();
+  await page.getByLabel('Quantidade contada').fill('12');
+  await page.getByRole('button', {name:'Registrar conferência desta peça'}).click();
+  await expect(page.getByText('Conferência registrada para esta peça.')).toBeVisible();
+  await page.getByText('Vincular foto ou manual do acervo', {exact:true}).click();
+  await page.getByLabel('Referência do acervo').selectOption('foto');
+  await page.getByRole('button', {name:'Vincular à peça'}).click();
+  await expect(page.getByRole('img', {name:'Foto do manual da travessa'})).toBeVisible();
+  await page.getByRole('link', {name:'Voltar à lista de materiais'}).click();
+  await expect(page.getByRole('link', {name:'Pranchão',exact:true})).toBeVisible();
+  await simularSessao(page, 'operador');
+  await page.goto('./materiais.html?equipagem=equipagem-bailey&material=travessa');
+  await expect(page.getByRole('heading', {name:'Travessa Bailey'})).toBeVisible();
+  await expect(page.getByText('Alterar carga ou saldo desta peça')).toBeHidden();
+  await expect(page.getByText('Vincular foto ou manual do acervo')).toBeHidden();
 });

@@ -26,6 +26,7 @@ const privateFiles = {
   '/privado/conferencia-bailey': ['validacao-missao05/bailey-conferencia-privado.xlsx', planilha, true],
   '/privado/validacao-mapa-bailey': ['validacao-missao05/bailey-mapa-privado.xlsx', planilha, true],
   '/privado/mapa-bailey': ['mapa-bailey.json', 'application/json'],
+  '/privado/manual-fichas-bailey': ['manual-m2-fichas.json', 'application/json'],
   '/privado/bailey': ['bailey.html', 'text/html; charset=utf-8'],
   '/privado/planilha-bailey': ['bailey.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'],
 };
@@ -103,7 +104,11 @@ export function servidor({ privateDir = process.env.CEP_PRIVATE_DIR, autorizar =
           if (erro.code !== 'ENOENT') throw erro;
           return null;
         }) : null;
-        const remoto = { 'bailey.html': 'simulacao-v12.html', 'mapa-bailey.json': 'mapa-bailey.json' }[filename];
+        const remoto = {
+          'bailey.html': 'simulacao-v12.html',
+          'mapa-bailey.json': 'mapa-bailey.json',
+          'manual-m2-fichas.json': 'manual-m2-fichas.json',
+        }[filename];
         if (!local && !remoto) return responder(503);
         const content = local || await lerRemoto(authorization, remoto);
         response.setHeader('Vary', 'Authorization');

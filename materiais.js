@@ -26,39 +26,66 @@ function filtrarMateriais() {
   el('status-filtro-material').textContent = linhasFiltraveis.length && !visiveis ? 'Nenhum material corresponde aos filtros.' : '';
 }
 for (const campo of [buscaMaterial,filtroModelo,filtroCondicao]) campo.addEventListener('input',filtrarMateriais);
+const ficha = el('ficha-material');
 const selecaoMaterial = el('lancamento-material').elements.p_material;
+const lancamento = selecaoMaterial.form;
+const pedido = new URL(location.href).searchParams.get('material');
+let materialDaFicha;
+let fotoDaFicha;
+let carregarReferencias = 0;
+
+function urlMateriais(material) {
+  const url = new URL('./materiais.html', location.href);
+  url.searchParams.set('equipagem', seletor.value);
+  if (material) url.searchParams.set('material', material);
+  return url.href;
+}
+
+function rotularQuantidade() {
+  el('rotulo-quantidade-material').textContent = lancamento.elements.p_tipo.value === 'retificacao'
+    ? 'Nova quantidade da carga oficial' : 'Quantidade da alteração';
+}
+lancamento.elements.p_tipo.addEventListener('change', rotularQuantidade);
+
 const estadosSaldo = ['cautelado', 'avaliacao', 'manutencao', 'inservivel', 'perdido'];
 
-function vincularCarga(form, rpc, numeros, mensagem) {
+function vincularCarga(form, rpc, numeros, mensagem, status = el('resultado-carga')) {
   let id;
   form.addEventListener('input', () => { id = undefined; });
   seletor.addEventListener('change', () => {
     id = undefined;
     form.reset();
-    el('resultado-carga').textContent = '';
+    status.textContent = '';
   });
   form.addEventListener('submit', async event => {
     event.preventDefault();
+    if (!administrativas.has(seletor.value)) return;
+    if (form === lancamento && !materialDaFicha) return;
     const dados = Object.fromEntries(new FormData(form));
+    if (form === lancamento) dados.p_material = materialDaFicha.id;
     for (const nome of numeros) dados[nome] = Number(dados[nome]);
     const campos = [...form.elements, seletor];
     campos.forEach(campo => { campo.disabled = true; });
     try {
       id ??= crypto.randomUUID();
-      await CEP.rpc(rpc, { p_equipagem: seletor.value, p_id: id, ...dados });
+      const salvo = await CEP.rpc(rpc, { p_equipagem: seletor.value, p_id: id, ...dados });
+      if (rpc === 'cadastrar_material' && typeof salvo === 'string' && salvo) {
+        location.assign(urlMateriais(salvo));
+        return;
+      }
       id = undefined;
       form.reset();
-      el('resultado-carga').textContent = mensagem;
+      status.textContent = mensagem;
       await consultar();
     } catch (error) {
-      el('resultado-carga').textContent = error.message;
+      status.textContent = error.message;
     } finally {
       campos.forEach(campo => { campo.disabled = false; });
     }
   });
 }
 vincularCarga(el('cadastro-material'), 'cadastrar_material', ['p_carga','p_aptos'], 'Material cadastrado.');
-vincularCarga(el('lancamento-material'), 'lancar_material', ['p_quantidade'], 'Alteração registrada.');
+vincularCarga(lancamento, 'lancar_material', ['p_quantidade'], 'Alteração registrada.', el('resultado-ficha-material'));
 
 function carregarContagens(materiais) {
   const contaveis = materiais.filter(m => m.id && m.carga != null);
@@ -102,9 +129,165 @@ function preencher(id, linhas, colunas, mensagem) {
   }));
 }
 
+function mostrarFicha(material, condicoes) {
+  materialDaFicha = material;
+  el('voltar-materiais').href = urlMateriais();
+  el('nome-ficha-material').textContent = material.nome;
+  el('identidade-ficha-material').textContent = [material.codigo, material.modelo].filter(Boolean).join(' · ');
+  el('conferencia-ficha-material').textContent = 'Última conferência física · ' +
+    (material.ultima_conferencia ? data(material.ultima_conferencia) : 'Sem registro') +
+    (material.saldo_inicial_presumido ? ' · Saldo inicial de origem presumida' : '');
+  const valores = [
+    ['Carga oficial', material.carga], ['Físico no sistema', material.fisico], ['Apto e livre', material.apto],
+    ...['Cautelado', 'Em avaliação', 'Em manutenção', 'Inservível', 'Perdido']
+      .map((nome, i) => [nome, condicoes[estadosSaldo[i]] ?? 0]),
+  ];
+  el('saldos-ficha-material').replaceChildren(...valores.map(([nome, valor]) => {
+    const item = document.createElement('div');
+    const rotulo = document.createElement('dt');
+    rotulo.textContent = nome;
+    const saldo = document.createElement('dd');
+    saldo.textContent = valor == null ? '—' : formatar.format(valor);
+    item.append(rotulo, saldo);
+    return item;
+  }));
+  const admins = administrativas.has(seletor.value);
+  selecaoMaterial.value = material.id;
+  rotularQuantidade();
+  el('sessao-lancamento').hidden = !admins;
+  el('conferir-ficha-material').hidden = !admins || material.carga == null;
+  el('gerir-referencia-material').hidden = !admins;
+  ficha.hidden = false;
+  carregarReferenciaDaFicha();
+}
+
+const conferirFicha = el('form-conferencia-ficha');
+let idConferenciaFicha;
+conferirFicha.addEventListener('input', () => { idConferenciaFicha = undefined; });
+conferirFicha.addEventListener('submit', async evento => {
+  evento.preventDefault();
+  if (!materialDaFicha || !administrativas.has(seletor.value)) return;
+  const botao = conferirFicha.querySelector('button');
+  botao.disabled = seletor.disabled = true;
+  const resultado = el('resultado-ficha-material');
+  try {
+    idConferenciaFicha ??= crypto.randomUUID();
+    await CEP.rpc('registrar_conferencia_fisica', {
+      p_equipagem: seletor.value, p_id: idConferenciaFicha, p_tipo: 'parcial',
+      p_itens: [{ material_id: materialDaFicha.id, contada: Number(conferirFicha.elements.contada.value) }],
+    });
+    idConferenciaFicha = undefined;
+    conferirFicha.reset();
+    resultado.textContent = 'Conferência registrada para esta peça.';
+    await consultar();
+  } catch (erro) {
+    resultado.textContent = erro.message;
+  } finally {
+    botao.disabled = seletor.disabled = false;
+  }
+});
+
+const gestaoReferencia = el('gerir-referencia-material');
+const formReferencia = el('form-referencia-material');
+const escolhaReferencia = formReferencia.elements.registro;
+const statusReferencia = el('referencia-ficha-material');
+const fotoReferencia = el('foto-ficha-material');
+const tiposImagemFicha = ['image/jpeg', 'image/png'];
+
+function exibirFotoDaFicha(tipo, base64, titulo) {
+  const bytes = Uint8Array.from(atob(base64), caractere => caractere.charCodeAt(0));
+  fotoDaFicha = URL.createObjectURL(new Blob([bytes], { type: tipo }));
+  fotoReferencia.src = fotoDaFicha;
+  fotoReferencia.alt = titulo;
+  fotoReferencia.hidden = false;
+}
+
+async function procurarManualBailey(revisao, codigo) {
+  if (!codigo.startsWith('BAILEY-')) return false;
+  const pacote = await CEP.arquivo('./privado/manual-fichas-bailey').then(r => r.json()).catch(() => null);
+  const paginas = pacote?.fichas?.[codigo]?.paginas;
+  if (revisao !== carregarReferencias || !paginas?.length) return false;
+  const modelo = materialDaFicha.modelo;
+  const rotulo = 'Manual Bailey T 5-277 M2 · PDF p. ' + paginas.join(', ');
+  statusReferencia.textContent = rotulo + (modelo === 'M1' ? ' · Referência da família da peça no M2' : '');
+  const pagina = pacote.paginas?.[paginas[0]];
+  if (pagina) exibirFotoDaFicha('image/jpeg', pagina, rotulo);
+  return true;
+}
+
+async function carregarReferenciaDaFicha() {
+  const revisao = ++carregarReferencias;
+  const parametros = { p_equipagem: seletor.value, p_material: materialDaFicha.id };
+  fotoReferencia.hidden = true;
+  fotoReferencia.removeAttribute('src');
+  if (fotoDaFicha) URL.revokeObjectURL(fotoDaFicha);
+  fotoDaFicha = null;
+  statusReferencia.textContent = 'Consultando referência do acervo…';
+  try {
+    const referencia = await CEP.rpc('referencia_material', parametros);
+    if (revisao !== carregarReferencias) return;
+    if (!referencia) {
+      const exibiuManual = await procurarManualBailey(revisao, materialDaFicha.codigo);
+      if (revisao === carregarReferencias && !exibiuManual) {
+        statusReferencia.textContent = 'Esta peça ainda não tem foto ou manual vinculado.';
+      }
+      return;
+    }
+    const destino = new URL('./acervo.html', location.href);
+    destino.searchParams.set('equipagem', parametros.p_equipagem);
+    destino.searchParams.set('registro', referencia.id);
+    const link = document.createElement('a');
+    link.href = destino.href;
+    link.textContent = referencia.titulo;
+    statusReferencia.replaceChildren(link, ' · ' + referencia.referencia);
+    if (!tiposImagemFicha.includes(referencia.tipo_anexo)) return;
+    const imagem = await CEP.rpc('acervo_anexo', {
+      p_equipagem: parametros.p_equipagem, p_registro: referencia.id, p_conteudo: true,
+    });
+    if (revisao !== carregarReferencias || !tiposImagemFicha.includes(imagem?.tipo) || !imagem.base64) return;
+    exibirFotoDaFicha(imagem.tipo, imagem.base64, referencia.titulo);
+  } catch (erro) {
+    if (revisao === carregarReferencias) statusReferencia.textContent = erro.message;
+  }
+}
+
+gestaoReferencia.addEventListener('toggle', async () => {
+  if (!gestaoReferencia.open || !administrativas.has(seletor.value) || !materialDaFicha) return;
+  escolhaReferencia.replaceChildren(new Option('Consultando acervo…', ''));
+  try {
+    const registros = await CEP.rpc('consultar_acervo', { p_equipagem: seletor.value });
+    if (!gestaoReferencia.open) return;
+    const opcoes = registros.filter(item => ['foto','manual','documento','procedimento'].includes(item.tipo));
+    escolhaReferencia.replaceChildren(new Option(opcoes.length ? 'Selecione no acervo' : 'Nenhuma referência cadastrada', ''),
+      ...opcoes.map(item => new Option(item.titulo, item.id)));
+  } catch (erro) {
+    el('resultado-ficha-material').textContent = erro.message;
+  }
+});
+
+formReferencia.addEventListener('submit', async evento => {
+  evento.preventDefault();
+  if (!materialDaFicha || !administrativas.has(seletor.value) || !escolhaReferencia.value) return;
+  const botao = formReferencia.querySelector('button');
+  botao.disabled = seletor.disabled = true;
+  try {
+    await CEP.rpc('vincular_referencia_material', {
+      p_equipagem: seletor.value, p_material: materialDaFicha.id, p_registro: escolhaReferencia.value,
+    });
+    gestaoReferencia.open = false;
+    el('resultado-ficha-material').textContent = 'Referência vinculada à peça.';
+    await carregarReferenciaDaFicha();
+  } catch (erro) {
+    el('resultado-ficha-material').textContent = erro.message;
+  } finally {
+    botao.disabled = seletor.disabled = false;
+  }
+});
+window.addEventListener('pagehide', () => { if (fotoDaFicha) URL.revokeObjectURL(fotoDaFicha); });
+
 async function consultar() {
   seletor.disabled = true;
-  el('saldos').hidden = true;
+  el('saldos').hidden = ficha.hidden = true;
   el('detalhe-conferencia').hidden = true;
   statusMateriais.textContent = 'Consultando saldos e conferências…';
   try {
@@ -121,20 +304,29 @@ async function consultar() {
     linhasFiltraveis = materiais.map((material,i)=>({ material, linha:el('materiais').rows[i], condicoes:condicoes[material.id] || {} }));
     filtrarMateriais();
     preencher('conferencias', conferencias.map(c => [c.tipo, c.estado, data(c.criado_em), data(c.finalizado_em)]), 4, 'Nenhuma conferência registrada.');
-    const materialSolicitado = new URL(location.href).searchParams.get('material');
-    if (materialSolicitado) {
-      const indice = materiais.findIndex(m => m.id === materialSolicitado);
-      const linha = el('materiais').rows[indice];
-      if (linha) {
-        linha.classList.add('material-identificado');
-        linha.tabIndex = -1;
-        linha.focus();
+    for (const { material, linha } of linhasFiltraveis) {
+      if (!material.id) continue;
+      const celula = linha.cells[1];
+      const link = document.createElement('a');
+      link.href = urlMateriais(material.id);
+      link.textContent = material.nome;
+      const complemento = celula.textContent.slice(material.nome.length);
+      celula.replaceChildren(link);
+      if (complemento) {
+        const nota = document.createElement('small');
+        nota.textContent = complemento;
+        celula.append(nota);
       }
     }
+    if (pedido) {
+      const material = materiais.find(m => m.id === pedido);
+      if (!material) throw new Error('Peça indisponível nesta equipagem.');
+      mostrarFicha(material, condicoes[material.id] ?? {});
+      statusMateriais.textContent = '';
+      return;
+    }
     carregarContagens(materiais);
-    selecaoMaterial.replaceChildren(...materiais.map(m => new Option(m.codigo + ' · ' + m.nome, m.id)));
     el('gestao-carga').hidden = !administrativas.has(seletor.value);
-    el('sessao-lancamento').hidden = !materiais.length;
     seletorConferencia.replaceChildren(new Option('Selecione uma conferência', ''), ...conferencias.map(c =>
       new Option([data(c.criado_em), c.tipo, c.estado].join(' · '), c.id)
     ));
@@ -156,7 +348,8 @@ async function consultar() {
 seletor.addEventListener('change', () => {
   idConferencia = undefined;
   resultadoConferencia.textContent = '';
-  consultar();
+  if (pedido) location.assign(urlMateriais());
+  else consultar();
 });
 
 formConferencia.addEventListener('input', () => { idConferencia = undefined; });
