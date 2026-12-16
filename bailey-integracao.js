@@ -23,6 +23,7 @@ function lerCenarioBailey() {
 
 function procurarClassesAptas(planilha, estoque, criterio) {
   if (!planilha.Base_Classes || !planilha.Base_Nariz) return null;
+  if (criterio.model === 'M1') return [{ piso: 'MADEIRA', apta: null }];
   const classes = new Map();
   const coluna = criterio.vehicle === 'LAGARTAS' ? 'AG' : 'AF';
   for (let linha = 36; linha <= 434; linha++) {
@@ -45,7 +46,7 @@ function procurarClassesAptas(planilha, estoque, criterio) {
     if (classe > 70 && normal > 0 && normal <= 70) candidatos.push({ config, span, classe: 70 });
   }
   candidatos.sort((a,b) => b.classe - a.classe || b.span - a.span);
-  const pisos = criterio.model === 'M1' ? ['MADEIRA'] : ['MADEIRA', 'PLÁSTICO'];
+  const pisos = ['MADEIRA', 'PLÁSTICO'];
   return pisos.map(piso => {
     const apta = candidatos.find(({ config, span, classe }) => {
       const { result } = BaileyCalculate(planilha, estoque, {
