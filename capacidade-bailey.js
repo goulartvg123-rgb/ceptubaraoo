@@ -17,7 +17,6 @@ const CEPCapacidade = (() => {
       motor.hidden = false;
       document.getElementById('aviso-legado').hidden = false;
       document.getElementById('baixar-bailey').hidden = independente;
-      document.getElementById('exportar-legado').hidden = independente || equipagemBailey.papel !== 'administrador';
       document.getElementById('comparar-bailey').hidden = false;
       statusBailey.textContent = '';
       motor.scrollIntoView({ block: 'start' });
@@ -94,6 +93,32 @@ const CEPCapacidade = (() => {
     }
   });
 
+  function lerBaseLocalBailey() {
+    if (!window.indexedDB) return Promise.resolve(null);
+    return new Promise((resolve, reject) => {
+      const abrir = indexedDB.open('bailey-central-v6');
+      abrir.onupgradeneeded = () => {
+        abrir.transaction.abort();
+        resolve(null);
+      };
+      abrir.onerror = () => reject(abrir.error);
+      abrir.onsuccess = () => {
+        const banco = abrir.result;
+        try {
+          if (!banco.objectStoreNames.contains('state')) {
+            resolve(null);
+            return;
+          }
+          const leitura = banco.transaction('state').objectStore('state').get('master');
+          leitura.onsuccess = () => resolve(leitura.result ?? null);
+          leitura.onerror = () => reject(leitura.error);
+        } finally {
+          banco.close();
+        }
+      };
+    });
+  }
+
   document.getElementById('exportar-legado').addEventListener('click', async event => {
     const botao = event.currentTarget;
     botao.disabled = true;
@@ -102,16 +127,15 @@ const CEPCapacidade = (() => {
       if (!equipagens.some(e => e.codigo === 'bailey' && e.papel === 'administrador')) {
         throw new Error('A exportação requer acesso administrativo à Bailey.');
       }
-      const contexto = motor.contentWindow;
-      if (!contexto.BaileyStore) throw new Error('Aguarde o carregamento do motor Bailey.');
-      await contexto.BaileyStore.ready;
+      const legado = motor.contentWindow?.BaileyStore;
+      if (legado) await legado.ready;
       const chaves = ['pontes-v3', 'bailey-manutencao-metas-v1', 'bailey-stock-v12-v1', 'bailey.saved-capacity.v1'];
       const dados = {
         versao: 1,
         origem: 'Arquivo local legado — para revisão, sem valor de registro oficial',
         exportado_em: new Date().toISOString(),
-        armazenamento_local: Object.fromEntries(chaves.map(chave => [chave, contexto.localStorage.getItem(chave)])),
-        estado_bailey: contexto.BaileyStore.get(),
+        armazenamento_local: Object.fromEntries(chaves.map(chave => [chave, localStorage.getItem(chave)])),
+        estado_bailey: legado ? legado.get() : await lerBaseLocalBailey(),
       };
       const url = URL.createObjectURL(new Blob([JSON.stringify(dados, null, 2)], { type: 'application/json' }));
       const link = document.createElement('a');
@@ -151,9 +175,10 @@ const CEPCapacidade = (() => {
     equipagemBailey = equipagem;
     const abrir = document.getElementById('abrir-bailey');
     abrir.hidden = !equipagem;
-    for (const id of ['motor-bailey','aviso-legado','baixar-bailey','exportar-legado','comparar-bailey','comparacao-bailey']) {
+    for (const id of ['motor-bailey','aviso-legado','baixar-bailey','comparar-bailey','comparacao-bailey']) {
       document.getElementById(id).hidden = true;
     }
+    document.getElementById('exportar-legado').hidden = equipagem?.papel !== 'administrador';
     motor.removeAttribute('srcdoc');
     statusBailey.textContent = '';
   }

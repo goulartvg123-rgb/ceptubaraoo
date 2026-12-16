@@ -132,7 +132,11 @@ const CEPVisual = (() => {
     if (operacionais.length) {
       linksMenu.push(...Object.values(rotas).map(([pagina,nome])=>link(nome,pagina,operacional.id)));
     }
-    if (equipagens.length) linksMenu.push(link('Capacidade operacional','capacidade.html',eq));
+    if (equipagens.length) {
+      linksMenu.push(link('Capacidade operacional','capacidade.html',eq));
+      linksMenu.push(link('Solicitar acesso','solicitacoes.html'));
+    }
+    if (!qr.hidden) linksMenu.push(link('Gerar QR de identificação','identificacao.html'));
     if (podeAdministrar) linksMenu.push(link('Administração','administracao.html'));
     nav.replaceChildren(criar('div','nav-heading','Principal'),principal);
     if (grupoEq.length) nav.append(criar('div','nav-heading','Equipagens'),...grupoEq);

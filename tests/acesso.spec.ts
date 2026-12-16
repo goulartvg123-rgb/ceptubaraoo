@@ -629,3 +629,41 @@ test('simulação independente aparece no painel sem preencher a capacidade ofic
   await expect(bailey).toContainText('Última simulação nesta sessão');
   await expect(bailey.getByText('Em aberto', { exact: true })).toHaveCount(2);
 });
+
+test('menu móvel mantém solicitação de acesso e geração administrativa de QR', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await simularSessao(page);
+  await page.getByRole('button', { name: 'Mais', exact: true }).click();
+  const menu = page.getByRole('dialog', { name: 'Mais' });
+  await expect(menu.getByRole('link', { name: 'Solicitar acesso' })).toBeVisible();
+  await expect(menu.getByRole('link', { name: 'Gerar QR de identificação' })).toHaveCount(0);
+  await menu.getByRole('link', { name: 'Solicitar acesso' }).click();
+  await expect(page).toHaveURL(/solicitacoes\.html$/);
+  await simularSessao(page, 'administrador');
+  await page.getByRole('button', { name: 'Mais', exact: true }).click();
+  await menu.getByRole('link', { name: 'Gerar QR de identificação' }).click();
+  await expect(page).toHaveURL(/identificacao\.html$/);
+});
+
+test('administrador exporta registros antigos sem carregar o arquivo legado', async ({ page }) => {
+  await simularSessao(page, 'administrador');
+  await page.evaluate(async () => {
+    localStorage.setItem('pontes-v3', '{"notas":["HML"]}');
+    await new Promise<void>((resolve, reject) => {
+      const abertura = indexedDB.open('bailey-central-v6', 1);
+      abertura.onupgradeneeded = () => abertura.result.createObjectStore('state').put({ revisao: 7 }, 'master');
+      abertura.onerror = () => reject(abertura.error);
+      abertura.onsuccess = () => {
+        abertura.result.close();
+        resolve();
+      };
+    });
+  });
+  await page.goto('./capacidade.html?equipagem=' + equipagem.id);
+  const arquivo = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Exportar registros locais do Bailey' }).click();
+  const caminho = await (await arquivo).path();
+  const conteudo = JSON.parse(await readFile(caminho, 'utf8'));
+  expect(conteudo.estado_bailey).toEqual({ revisao: 7 });
+  expect(conteudo.armazenamento_local['pontes-v3']).toBe('{"notas":["HML"]}');
+});
