@@ -21,8 +21,44 @@ function lerCenarioBailey() {
   return selecao;
 }
 
+function procurarClassesAptas(planilha, estoque, criterio) {
+  if (!planilha.Base_Classes || !planilha.Base_Nariz) return null;
+  const classes = new Map();
+  const coluna = criterio.vehicle === 'LAGARTAS' ? 'AG' : 'AF';
+  for (let linha = 36; linha <= 434; linha++) {
+    const classe = planilha.Base_Classes[coluna + linha];
+    if (planilha.Base_Classes['AK' + linha] === 'TRANSCRITO E CONFERIDO'
+      && typeof classe === 'number' && classe > 0) {
+      classes.set(planilha.Base_Classes['AA' + linha], classe);
+    }
+  }
+  const candidatos = [];
+  for (let linha = 2; linha <= 46; linha++) {
+    const config = planilha.Base_Nariz['A' + linha];
+    const span = planilha.Base_Nariz['B' + linha];
+    if (!['SS', 'DS', 'TS', 'DD', 'TD'].includes(config) || !Number.isFinite(span)) continue;
+    const chave = config + '_' + span;
+    const classe = classes.get(chave + '_' + criterio.condition);
+    if (!classe) continue;
+    candidatos.push({ config, span, classe });
+    const normal = classes.get(chave + '_N');
+    if (classe > 70 && normal > 0 && normal <= 70) candidatos.push({ config, span, classe: 70 });
+  }
+  candidatos.sort((a,b) => b.classe - a.classe || b.span - a.span);
+  const pisos = criterio.model === 'M1' ? ['MADEIRA'] : ['MADEIRA', 'PLÁSTICO'];
+  return pisos.map(piso => {
+    const apta = candidatos.find(({ config, span, classe }) => {
+      const { result } = BaileyCalculate(planilha, estoque, {
+        ...criterio, config, span, floor: piso, desired: classe,
+      });
+      return result.H24 === 'VIÁVEL COM RESERVA' && result.H22 === 'ATENDE';
+    });
+    return { piso, apta: apta ?? null };
+  });
+}
+
 // Carregado no documento privado do motor após as rotinas originais.
-window.calcularCapacidadeSupabase = (materiais, documentoMapa) => {
+window.calcularCapacidadeSupabase = (materiais, documentoMapa, { classes = false } = {}) => {
   const regraQnt = documentoMapa?.regraQnt === true;
   const mapa = regraQnt ? documentoMapa.vinculos : documentoMapa;
   const linhasMotor = new Set(Array.from({ length: 59 }, (_, i) => Number(V12.Carga_NOV26['A' + (i + 7)])));
@@ -64,6 +100,8 @@ window.calcularCapacidadeSupabase = (materiais, documentoMapa) => {
 
   return {
     selecao,
+    classesReferencia: classes && regraQnt ? procurarClassesAptas(V12, referencia, selecao) : null,
+    classesImediata: classes && regraQnt ? procurarClassesAptas(V12, imediata, selecao) : null,
     usaSaldoPresumido: mapa.some(({ codigo, modelo }) =>
       modelo === selecao.model && porCodigo.get(codigo).saldo_inicial_presumido && porCodigo.get(codigo).apto > 0),
     referencia: BaileyCalculate(V12, referencia, selecao).result,
@@ -95,6 +133,7 @@ if (document.documentElement.dataset.motor === 'v12-simulacao' && document.getEl
   const formulario = document.getElementById('simulacao');
   const modelo = document.getElementById('m-model');
   const detalhes = document.createElement('details');
+  detalhes.id = 'capacidade-adicional';
   const titulo = document.createElement('summary');
   titulo.textContent = 'Capacidade adicional';
   const instrucao = document.createElement('p');

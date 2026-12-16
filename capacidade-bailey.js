@@ -27,11 +27,34 @@ const CEPCapacidade = (() => {
     return ['Classe na condição ' + resultado.H21, resultado.H24, resultado.H25].filter(Boolean).join(' · ');
   }
 
+  function resumirClasses(pisos, resultado) {
+    if (!pisos) return resumir(resultado);
+    return pisos.map(({piso, apta}) => {
+      const nome = piso === 'MADEIRA' ? 'Madeira' : 'Plástico (instrução)';
+      return apta ? nome + ' · Classe ' + apta.classe + ' · ' + apta.config + ' ' + apta.span + ' pés'
+        : nome + ' · Sem classe apta comprovada';
+    }).join(' | ');
+  }
+
+  function preencherCartoes(resultado) {
+    const referencia = document.getElementById('classe-referencia');
+    const imediata = document.getElementById('classe-imediata');
+    if (!referencia || !imediata) return;
+    referencia.textContent = resultado.referencia;
+    imediata.textContent = resultado.imediata;
+    const c = resultado.selecao;
+    document.getElementById('estado-capacidade').textContent = [
+      c.model, c.vehicle === 'LAGARTAS' ? 'Lagartas' : 'Rodas',
+      { N:'Condição normal', C:'Condição com cautela', R:'Condição com risco' }[c.condition],
+      resultado.usaSaldoPresumido ? 'Estimativa com saldo presumido' : 'Material-carga consultado',
+    ].filter(Boolean).join(' · ');
+  }
+
   async function calcularNoPainel(eq, usuario) {
     const mapa = await consultarMapa();
     let salvo;
     try { salvo = JSON.parse(sessionStorage.getItem(chaveCenario)); } catch {}
-    const cenarioSalvo = salvo?.usuario === usuario?.id && salvo.equipagem === eq.id ? salvo.cenario : null;
+    const cenarioSalvo = salvo && salvo.usuario === usuario?.id && salvo.equipagem === eq.id ? salvo.cenario : null;
     if (!cenarioSalvo && mapa?.regraQnt !== true) {
       throw new Error('Selecione um cenário na calculadora e compare com o saldo Supabase.');
     }
@@ -62,14 +85,16 @@ const CEPCapacidade = (() => {
         const taxa = cenarioSalvo?.rates[campo.dataset.rate];
         if (typeof taxa === 'number') campo.value = taxa * 100;
       });
-      const { referencia, imediata, selecao, usaSaldoPresumido } = janela.calcularCapacidadeSupabase(materiais, mapa);
-      return { referencia: resumir(referencia), imediata: resumir(imediata), selecao, usaSaldoPresumido, padrao: !cenarioSalvo, regraQnt: mapa.regraQnt === true };
+      const { referencia, imediata, classesReferencia, classesImediata, selecao, usaSaldoPresumido } =
+        janela.calcularCapacidadeSupabase(materiais, mapa, { classes: true });
+      return { referencia: resumirClasses(classesReferencia, referencia), imediata: resumirClasses(classesImediata, imediata),
+        temClassesAptas: classesReferencia !== null, selecao, usaSaldoPresumido, padrao: !cenarioSalvo, regraQnt: mapa.regraQnt === true };
     } finally {
       quadro.remove();
     }
   }
 
-  document.getElementById('abrir-bailey').addEventListener('click', async event => {
+  async function abrirMotor(event, operacional) {
     const botao = event.currentTarget;
     const escopo = equipagemBailey;
     if (!escopo) return;
@@ -78,11 +103,33 @@ const CEPCapacidade = (() => {
       const documento = await (await CEP.arquivo('./privado/bailey')).text();
       if (equipagemBailey !== escopo) return;
       const independente = documento.includes('data-motor="v12-simulacao"');
+      if (operacional && independente) {
+        motor.addEventListener('load', () => {
+          if (equipagemBailey !== escopo || motor.hidden) return;
+          const pagina = motor.contentDocument;
+          const formulario = pagina.getElementById('simulacao');
+          if (!formulario) return;
+          const titulo = pagina.querySelector('h1');
+          if (titulo) titulo.textContent = 'Calculadora operacional · Bailey v12';
+          const aviso = pagina.querySelector('.aviso');
+          if (aviso) aviso.textContent = 'O cálculo consulta a quantidade apta e livre do material-carga.';
+          for (const el of [pagina.getElementById('saldos'), pagina.getElementById('exportar'), pagina.getElementById('imprimir'), pagina.getElementById('capacidade-adicional')].filter(Boolean)) {
+            (el.closest('details') || el).hidden = true;
+          }
+          const enviar = formulario.querySelector('button[type="submit"]');
+          if (enviar) enviar.textContent = 'Calcular com material disponível';
+          formulario.addEventListener('submit', evento => {
+            evento.preventDefault();
+            evento.stopImmediatePropagation();
+            document.getElementById('comparar-bailey').click();
+          }, { capture: true });
+        }, { once: true });
+      }
       motor.srcdoc = documentoMotor(documento);
       motor.hidden = false;
       document.getElementById('aviso-legado').hidden = false;
       document.getElementById('baixar-bailey').hidden = independente;
-      document.getElementById('comparar-bailey').hidden = false;
+      document.getElementById('comparar-bailey').hidden = !operacional;
       statusBailey.textContent = '';
       motor.scrollIntoView({ block: 'start' });
     } catch (error) {
@@ -90,7 +137,9 @@ const CEPCapacidade = (() => {
     } finally {
       botao.disabled = false;
     }
-  });
+  }
+  document.getElementById('abrir-bailey').addEventListener('click', evento => abrirMotor(evento, true));
+  document.getElementById('simular-bailey')?.addEventListener('click', evento => abrirMotor(evento, false));
 
   document.getElementById('baixar-bailey').addEventListener('click', async () => {
     try {
@@ -122,7 +171,18 @@ const CEPCapacidade = (() => {
         CEP.user(),
       ]);
       if (equipagemBailey !== escopo) return;
-      const { referencia, imediata, selecao, usaSaldoPresumido } = janela.calcularCapacidadeSupabase(materiais, mapa);
+      const { referencia, imediata, classesReferencia, classesImediata, selecao, usaSaldoPresumido } =
+        janela.calcularCapacidadeSupabase(materiais, mapa, { classes: true });
+      preencherCartoes({ referencia: resumirClasses(classesReferencia, referencia), imediata: resumirClasses(classesImediata, imediata),
+        selecao, usaSaldoPresumido });
+      const resultadoMotor = janela.document.getElementById('v12-result');
+      if (resultadoMotor && janela.document.getElementById('simulacao')) {
+        const apta = janela.document.createElement('p');
+        apta.textContent = 'Capacidade operacional imediata · ' + resumirClasses(classesImediata, imediata);
+        const selecionado = janela.document.createElement('p');
+        selecionado.textContent = 'Cenário avaliado · ' + resumir(imediata);
+        resultadoMotor.replaceChildren(apta, selecionado);
+      }
       if (usuario?.id) {
         try {
           sessionStorage.setItem(chaveCenario, JSON.stringify({ usuario: usuario.id, equipagem: escopo.id, cenario: selecao }));
@@ -154,20 +214,32 @@ const CEPCapacidade = (() => {
       const resultados = document.createElement('div');
       resultados.className = 'split';
       comparacao.append(resultados);
-      for (const [nome, resultado] of [['Capacidade de Referência', referencia], ['Capacidade Operacional Imediata' + (usaSaldoPresumido ? ' · estimativa' : ''), imediata]]) {
+      for (const [nome, resultado, classes] of [
+        ['Capacidade de Referência', referencia, classesReferencia],
+        ['Capacidade Operacional Imediata' + (usaSaldoPresumido ? ' · estimativa' : ''), imediata, classesImediata],
+      ]) {
         const rotulo = document.createElement('h3');
         rotulo.textContent = nome;
         const resumo = document.createElement('p');
         resumo.textContent = resumir(resultado);
         const card = document.createElement('article');
         card.className = 'card';
-        card.append(rotulo,resumo);
+        card.append(rotulo);
+        if (classes) {
+          const apta = document.createElement('p');
+          apta.className = 'classe-operacional';
+          apta.textContent = resumirClasses(classes, resultado);
+          card.append(apta);
+        }
+        card.append(resumo);
         resultados.append(card);
       }
       comparacao.hidden = false;
       statusBailey.textContent = '';
     } catch (error) {
       statusBailey.textContent = error.message;
+      const resultadoMotor = motor.contentDocument?.getElementById('v12-result');
+      if (resultadoMotor) resultadoMotor.textContent = error.message;
     } finally {
       botao.disabled = false;
     }
@@ -255,12 +327,23 @@ const CEPCapacidade = (() => {
     equipagemBailey = equipagem;
     const abrir = document.getElementById('abrir-bailey');
     abrir.hidden = !equipagem;
+    const simular = document.getElementById('simular-bailey');
+    if (simular) simular.hidden = !equipagem;
     for (const id of ['motor-bailey','aviso-legado','baixar-bailey','comparar-bailey','comparacao-bailey']) {
       document.getElementById(id).hidden = true;
     }
     document.getElementById('exportar-legado').hidden = equipagem?.papel !== 'administrador';
     motor.removeAttribute('srcdoc');
     statusBailey.textContent = '';
+    if (document.getElementById('classe-referencia')) {
+      for (const id of ['classe-referencia','classe-imediata']) document.getElementById(id).textContent = 'Em aberto';
+      if (equipagem) CEP.user().then(usuario => calcularNoPainel(equipagem, usuario)).then(resultado => {
+        if (equipagemBailey === equipagem && !motor.hidden) return;
+        if (equipagemBailey === equipagem) preencherCartoes(resultado);
+      }).catch(erro => {
+        if (equipagemBailey === equipagem && motor.hidden) document.getElementById('estado-capacidade').textContent = erro.message;
+      });
+    }
   }
 
   return { configurar, calcularNoPainel };

@@ -93,3 +93,5 @@ body.cep-operacional{background:var(--canvas);color:var(--ink);line-height:1.5}
   .cep-operacional .cep-calculadora{font-size:1.2rem;line-height:1}
   .cep-operacional #motor-bailey:not([hidden]){height:78dvh;min-height:24rem}
 }
+
+.cep-operacional .classe-operacional,.cep-operacional .resumo-capacidade-valores dd{font-weight:700;line-height:1.45}

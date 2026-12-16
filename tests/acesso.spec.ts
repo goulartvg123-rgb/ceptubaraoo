@@ -333,7 +333,9 @@ test('Administrador Geral cadastra e vincula militar', async ({ page }) => {
 
 test('manutenção abre o ano do link e identifica calendário vazio', async ({ page }) => {
   await page.route(base + '/rest/v1/rpc/consultar_preventiva', route => {
-    expect(route.request().postDataJSON().p_ano).toBe(2027);
+    if (route.request().frame().url().includes('preventiva.html')) {
+      expect(route.request().postDataJSON().p_ano).toBe(2027);
+    }
     return route.fulfill({ json: { administracao: true, materiais: [], agenda: [], metas: [], bloqueios: [], execucoes: [] } });
   });
   await simularSessao(page, 'administrador');
@@ -639,7 +641,7 @@ test('simulação independente aparece no painel sem preencher a capacidade ofic
     await route.fulfill({ contentType: 'text/html', body });
   });
   await page.goto('./capacidade.html?equipagem=' + equipagem.id);
-  await page.getByRole('button', { name: 'Capacidade Operacional Bailey' }).click();
+  await page.getByRole('button', { name: 'Simulação independente' }).click();
   const motor = page.frameLocator('#motor-bailey');
   await motor.getByRole('button', { name: /Calcular/ }).click();
   if (process.env.CEP_SIMULACAO_BAILEY) {
@@ -733,13 +735,22 @@ test('Qnt sem modelo alimenta apenas M2 e a barra móvel abre a calculadora', as
   await simularSessao(page, 'operador');
   await page.route('**/privado/bailey', route => route.fulfill({
     contentType: 'text/html',
-    body: `<!doctype html><html><body>
+    body: `<!doctype html><html data-motor="v12-simulacao"><body><form id="simulacao">
        <input id="m-config" value="DS"><input id="m-span" value="50">
        <input id="m-vehicle" value="RODAS"><input id="m-floor" value="MADEIRA">
        <input id="m-model" value="M2"><input id="m-condition" value="N"><input id="m-desired" value="25">
+       <details id="saldos"><summary>Quantidades manuais</summary></details>
+       <div id="quantidades"></div><button type="submit">Calcular</button></form>
+       <div id="v12-result"></div>
        <script>
        window.V12 = { Carga_NOV26: Object.fromEntries(Array.from({length:59},(_,i)=>['A'+(i+7),i+9])) };
-       window.BaileyCalculate = (_planilha,saldo,cenario)=>({result:{H21:saldo.groups['bailey-9|'+cenario.model].pool.available}});
+       V12.Base_Nariz = { A2:'DS', B2:50, A3:'DS', B3:60 };
+       V12.Base_Classes = { AA36:'DS_50_N', AK36:'TRANSCRITO E CONFERIDO', AF36:20,
+                            AA37:'DS_60_N', AK37:'TRANSCRITO E CONFERIDO', AF37:10 };
+       window.BaileyCalculate = (_planilha,saldo,cenario)=>{
+         const q = saldo.groups['bailey-9|'+cenario.model].pool.available;
+         return {result:{H21:q, H24:q>=cenario.desired?'VIÁVEL COM RESERVA':'DÉFICIT MONTAGEM', H22:q>=cenario.desired?'ATENDE':'NÃO ATENDE'}};
+       };
        </script></body></html>`,
   }));
   const vinculos = Array.from({length:59}, (_, i) => ({
@@ -752,12 +763,17 @@ test('Qnt sem modelo alimenta apenas M2 e a barra móvel abre a calculadora', as
   await page.reload();
   const painel = page.locator('#capacidade-painel');
   await expect(painel).toContainText('Cenário padrão do motor · M2');
-  await expect(painel.locator('dd').first()).toHaveText('Classe na condição 20');
-  await expect(painel.locator('dd').nth(1)).toHaveText('Classe na condição 15');
+  await expect(painel.locator('dd').first()).toContainText('Madeira · Classe 20 · DS 50 pés');
+  await expect(painel.locator('dd').nth(1)).toContainText('Madeira · Classe 10 · DS 60 pés');
   await page.getByRole('navigation', { name: 'Acessos móveis' }).getByRole('link', { name:'Capacidade operacional' }).click();
+  await expect(page.locator('#classe-referencia')).toContainText('Madeira · Classe 20 · DS 50 pés');
+  await expect(page.locator('#classe-imediata')).toContainText('Madeira · Classe 10 · DS 60 pés');
   await page.getByRole('button', { name:'Capacidade Operacional Bailey' }).click();
   await page.frameLocator('#motor-bailey').locator('#m-model').fill('M1');
-  await page.getByRole('button', { name:'Comparar capacidades com saldo Supabase' }).click();
+  const calculadora = page.frameLocator('#motor-bailey');
+  await expect(calculadora.getByText('Quantidades manuais', {exact:true})).toBeHidden();
+  await calculadora.getByRole('button', { name:'Calcular com material disponível' }).click();
+  await expect(calculadora.locator('#v12-result')).toContainText('Sem classe apta comprovada');
   await expect(page.locator('#comparacao-bailey .card').first()).toContainText('Classe na condição 0');
   const frame = await page.locator('#motor-bailey').boundingBox();
   const principal = await page.locator('main').boundingBox();

@@ -15,17 +15,18 @@
 <h2 id="equipagem-capacidade"></h2>
 <p id="estado-capacidade"></p>
 <div class="split">
-<article class="card"><div class="card-body"><h3>Capacidade de Referência</h3><p>Considera a carga oficial.</p></div></article>
-<article class="card"><div class="card-body"><h3>Capacidade Operacional Imediata</h3><p>Considera o saldo apto e livre.</p></div></article>
+<article class="card"><div class="card-body"><h3>Capacidade de Referência</h3><p class="classe-operacional" id="classe-referencia">Em aberto</p><p>Considera a carga oficial.</p></div></article>
+<article class="card"><div class="card-body"><h3>Capacidade Operacional Imediata</h3><p class="classe-operacional" id="classe-imediata">Em aberto</p><p>Considera o saldo apto e livre.</p></div></article>
 </div>
 </section>
 <button id="abrir-bailey" type="button" hidden>Capacidade Operacional Bailey</button>
+<button id="simular-bailey" type="button" hidden>Simulação independente</button>
 <button id="exportar-legado" type="button" hidden>Exportar registros locais do Bailey</button>
 <button id="baixar-bailey" type="button" hidden>Baixar planilha Bailey</button>
 <button id="comparar-bailey" type="button" hidden>Comparar capacidades com saldo Supabase</button>
 <section id="comparacao-bailey" hidden></section>
 <p id="status-bailey" role="status"></p>
-<p id="aviso-legado" hidden>Use o motor Bailey v12 para simular. Para calcular com o material-carga e gerar o relatório, escolha o cenário e use Comparar capacidades com saldo Supabase.</p>
+<p id="aviso-legado" hidden>Escolha o cenário na calculadora Bailey v12. O cálculo usa os saldos ativos do material-carga e gera um relatório.</p>
 <iframe id="motor-bailey" title="Calculadora Bailey" hidden></iframe>
 <p><a href="./index.html">Voltar ao Painel Geral</a></p>
 </main></body></html>

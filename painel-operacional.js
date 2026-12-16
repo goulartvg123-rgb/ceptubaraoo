@@ -72,7 +72,10 @@ const PainelCEP = (() => {
           imediata.textContent = resultado.imediata;
           status.textContent = resultado.usaSaldoPresumido ? 'Estimativa com saldo presumido' : 'Recalculado com o material-carga';
           const c = resultado.selecao;
-          detalhe.textContent = [...(resultado.padrao ? ['Cenário padrão do motor'] : []), c.model, c.config, c.span + ' pés', 'Classe solicitada ' + c.desired].join(' · ');
+          detalhe.textContent = [...(resultado.padrao ? ['Cenário padrão do motor'] : []), c.model, ...(resultado.temClassesAptas
+            ? [c.vehicle === 'LAGARTAS' ? 'Lagartas' : 'Rodas',
+              { N:'Condição normal', C:'Condição com cautela', R:'Condição com risco' }[c.condition]]
+            : [c.config, c.span + ' pés', 'Classe solicitada ' + c.desired])].join(' · ');
           detalhe.hidden = false;
         }).catch(erro => {
           detalhe.textContent = erro.message;
