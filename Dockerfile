@@ -8,9 +8,9 @@ RUN --mount=type=secret,id=cep_npm_ca \
 
 COPY --chown=node:node *.html *.js *.css server.mjs ./
 COPY --chown=node:node docs/prototipo-visual/ ./docs/prototipo-visual/
-ENV HOST=0.0.0.0 PORT=3000
+ENV HOST=0.0.0.0 PORT=10000
 USER node
-EXPOSE 3000
+EXPOSE 10000
 HEALTHCHECK --interval=30s --timeout=4s --start-period=5s \
-  CMD node -e 'fetch("http://127.0.0.1:"+(process.env.PORT||3000)+"/saude").then(r=>process.exit(r.ok?0:1),()=>process.exit(1))'
+  CMD node -e 'fetch("http://127.0.0.1:"+(process.env.PORT||10000)+"/saude").then(r=>process.exit(r.ok?0:1),()=>process.exit(1))'
 CMD ["node", "server.mjs"]

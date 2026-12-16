@@ -153,5 +153,16 @@ export function servidor({ privateDir = process.env.CEP_PRIVATE_DIR, autorizar =
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  servidor().listen(Number(process.env.PORT || 4173), process.env.HOST || '127.0.0.1');
+  const noRender = process.env.RENDER === 'true';
+  const porta = Number(process.env.PORT || (noRender ? 10000 : 4173));
+  const endereco = process.env.HOST || (noRender ? '0.0.0.0' : '127.0.0.1');
+  const app = servidor();
+  app.once('error', erro => {
+    console.error('Falha ao abrir a porta HTTP:', erro.code || erro.name);
+    process.exitCode = 1;
+  });
+  app.listen(porta, endereco, () => {
+    const { address, port } = app.address();
+    console.log('CEP Tubarão pronto em %s:%d (verificação em /saude)', address, port);
+  });
 }
