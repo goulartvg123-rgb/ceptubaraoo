@@ -954,18 +954,28 @@ test('missão recebe ZIP de fotos, documentos, relatórios e vídeos na seção 
   await expect(page.getByRole('img', { name: 'campo.png' })).toBeVisible();
 });
 
-test('registro fotográfico avulso exibe a imagem no cartão', async ({ page }) => {
+test('registro fotográfico avulso abre a miniatura por teclado e oferece download', async ({ page }) => {
   const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aZ1kAAAAASUVORK5CYII=';
   await page.route(base + '/rest/v1/rpc/consultar_acervo', route => route.fulfill({
-    json: [{ id: 'foto-hml', titulo: 'Foto HML', tipo: 'foto' }],
+    json: [{ id: 'foto-hml', titulo: 'Foto HML', tipo: 'foto', descricao: 'Descrição de teste da ponte' }],
   }));
   await page.route(base + '/rest/v1/rpc/acervo_anexo', route => route.fulfill({
     json: { tipo: 'image/png', base64: route.request().postDataJSON().p_conteudo ? png : null },
   }));
   await simularSessao(page, 'operador');
   await page.goto('./acervo.html');
-  const foto = page.getByRole('img', { name: 'Foto do registro' });
-  await expect(foto).toBeVisible();
-  await expect.poll(() => foto.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
-  await expect(page.getByRole('button', { name: 'Baixar anexo' })).toBeVisible();
+  const miniatura = page.getByRole('button', { name: 'Ampliar foto — Foto HML' });
+  await expect.poll(() => miniatura.locator('img').evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+  expect((await miniatura.boundingBox())?.width).toBeLessThan(160);
+  await miniatura.focus();
+  await miniatura.press('Enter');
+  const visor = page.getByRole('dialog', { name: 'Foto HML' });
+  await expect(visor).toHaveAccessibleDescription('Descrição de teste da ponte');
+  await expect(visor.getByRole('img', { name: 'Foto HML' })).toBeVisible();
+  const download = page.waitForEvent('download');
+  await visor.getByRole('button', { name: 'Baixar foto' }).click();
+  expect((await download).suggestedFilename()).toBe('Acervo-foto-hml.png');
+  await page.keyboard.press('Escape');
+  await expect(visor).toHaveCount(0);
+  await expect(miniatura).toBeFocused();
 });

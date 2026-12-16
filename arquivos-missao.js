@@ -77,6 +77,12 @@ function painelArquivosMissao(registroId, equipagemId, papel) {
     const cartao = document.createElement('div');
     const titulo = document.createElement('p');
     titulo.textContent = arquivo.nome;
+    if (arquivo.categoria === 'foto') {
+      cartao.append(miniaturaAcervo({
+        titulo: arquivo.nome, obterArquivo: () => obter(arquivo), nomeArquivo: dados => dados.nome,
+      }), titulo);
+      return cartao;
+    }
     const baixar = document.createElement('button');
     baixar.type = 'button';
     baixar.textContent = 'Baixar';
@@ -93,16 +99,6 @@ function painelArquivosMissao(registroId, equipagemId, papel) {
       }
     });
     cartao.append(titulo, baixar);
-    if (arquivo.categoria === 'foto') {
-      const imagem = document.createElement('img');
-      imagem.alt = arquivo.nome;
-      imagem.loading = 'lazy';
-      imagem.decoding = 'async';
-      cartao.prepend(imagem);
-      obter(arquivo).then(dados => {
-        if (imagem.isConnected) imagem.src = 'data:' + dados.tipo + ';base64,' + dados.base64.replace(/\s/g, '');
-      }).catch(() => { imagem.alt = 'Prévia indisponível · ' + arquivo.nome; });
-    }
     if (arquivo.categoria === 'video') {
       const reproduzir = document.createElement('button');
       reproduzir.type = 'button';
@@ -196,4 +192,96 @@ function painelArquivosMissao(registroId, equipagemId, papel) {
     painel.prepend(detalhes);
   }
   return painel;
+}
+
+const observarMiniaturas = new IntersectionObserver(entradas => {
+  for (const entrada of entradas) {
+    if (!entrada.isIntersecting) continue;
+    observarMiniaturas.unobserve(entrada.target);
+    entrada.target.dispatchEvent(new Event('carregar-miniatura'));
+  }
+}, { rootMargin: '120px' });
+
+function miniaturaAcervo({ titulo, descricao, obterArquivo, nomeArquivo }) {
+  const botao = document.createElement('button');
+  botao.type = 'button';
+  botao.className = 'miniatura-acervo';
+  botao.setAttribute('aria-label', 'Ampliar foto — ' + titulo);
+  botao.setAttribute('aria-haspopup', 'dialog');
+  const imagem = document.createElement('img');
+  imagem.alt = titulo;
+  imagem.decoding = 'async';
+  const aviso = document.createElement('span');
+  aviso.textContent = 'Ver foto';
+  botao.append(imagem, aviso);
+  let foto;
+  async function carregar() {
+    foto ??= obterArquivo().then(arquivo => {
+      if (!['image/jpeg', 'image/png'].includes(arquivo?.tipo) || !arquivo.base64) {
+        throw new Error('Foto indisponível.');
+      }
+      return arquivo;
+    }).catch(erro => {
+      foto = undefined;
+      throw erro;
+    });
+    return foto;
+  }
+  const fonte = arquivo => 'data:' + arquivo.tipo + ';base64,' + arquivo.base64.replace(/\s/g, '');
+  botao.addEventListener('carregar-miniatura', async () => {
+    try {
+      const arquivo = await carregar();
+      if (botao.isConnected) imagem.src = fonte(arquivo);
+    } catch {
+      aviso.textContent = 'Tentar abrir foto';
+    }
+  }, { once: true });
+  observarMiniaturas.observe(botao);
+  botao.addEventListener('click', async () => {
+    const janela = document.createElement('dialog');
+    janela.className = 'visualizador-acervo';
+    const cabecalho = document.createElement('h2');
+    cabecalho.textContent = titulo;
+    cabecalho.id = 'titulo-foto-acervo';
+    janela.setAttribute('aria-labelledby', cabecalho.id);
+    const fechar = document.createElement('button');
+    fechar.type = 'button';
+    fechar.textContent = 'Fechar';
+    fechar.autofocus = true;
+    fechar.addEventListener('click', () => janela.close());
+    janela.addEventListener('close', () => { janela.remove(); botao.focus(); }, { once: true });
+    janela.append(cabecalho, fechar);
+    if (descricao && descricao.trim()) {
+      const legenda = document.createElement('p');
+      legenda.id = 'descricao-foto-acervo';
+      legenda.textContent = descricao;
+      janela.setAttribute('aria-describedby', legenda.id);
+      janela.append(legenda);
+    }
+    const status = document.createElement('p');
+    status.setAttribute('role', 'status');
+    status.textContent = 'Carregando foto…';
+    janela.append(status);
+    document.body.append(janela);
+    janela.showModal();
+    try {
+      const arquivo = await carregar();
+      if (!janela.open) return;
+      const ampliada = document.createElement('img');
+      ampliada.alt = titulo;
+      ampliada.src = fonte(arquivo);
+      ampliada.addEventListener('error', () => {
+        status.textContent = 'A imagem não pôde ser exibida.';
+        ampliada.replaceWith(status);
+      }, { once: true });
+      const baixar = document.createElement('button');
+      baixar.type = 'button';
+      baixar.textContent = 'Baixar foto';
+      baixar.addEventListener('click', () => CEP.baixarArquivo(arquivo.base64, arquivo.tipo, nomeArquivo(arquivo)));
+      status.replaceWith(ampliada, baixar);
+    } catch (erro) {
+      status.textContent = erro.message;
+    }
+  });
+  return botao;
 }

@@ -47,7 +47,7 @@ function cartao(item) {
   secao.append(link, botao);
   const papel = papeis.get(eq.value);
   if (item.tipo === 'missao') secao.append(painelArquivosMissao(item.id, eq.value, papel));
-  if (papel !== 'visitante') secao.append(painelAnexo(item.id, eq.value, item.tipo !== 'missao', item.tipo === 'foto'));
+  if (papel !== 'visitante') secao.append(painelAnexo(item.id, eq.value, item.tipo !== 'missao', item.tipo === 'foto' ? item : null));
   return secao;
 }
 
@@ -155,6 +155,13 @@ function painelAnexo(registroId, equipagemId, permiteNovo, mostrarFoto) {
           });
           return conteudo;
         };
+        if (mostrarFoto && ['image/jpeg', 'image/png'].includes(metadados.tipo)) {
+          corpo.append(miniaturaAcervo({
+            titulo: mostrarFoto.titulo, descricao: mostrarFoto.descricao, obterArquivo,
+            nomeArquivo: arquivo => 'Acervo-' + registroId + (arquivo.tipo === 'image/png' ? '.png' : '.jpg'),
+          }));
+          return;
+        }
         const baixar = document.createElement('button');
         baixar.type = 'button';
         baixar.textContent = 'Baixar anexo';
@@ -172,27 +179,7 @@ function painelAnexo(registroId, equipagemId, permiteNovo, mostrarFoto) {
           }
         });
         corpo.append(baixar);
-        if (mostrarFoto && ['image/jpeg', 'image/png'].includes(metadados.tipo)) {
-          const estado = document.createElement('p');
-          estado.textContent = 'Carregando foto…';
-          corpo.prepend(estado);
-          try {
-            const arquivo = await obterArquivo();
-            if (arquivo?.tipo !== metadados.tipo || !arquivo.base64) throw new Error('Foto indisponível.');
-            const imagem = document.createElement('img');
-            imagem.className = 'foto-registro-acervo';
-            imagem.alt = 'Foto do registro';
-            imagem.decoding = 'async';
-            imagem.addEventListener('error', () => {
-              estado.textContent = 'A imagem não pôde ser exibida.';
-              imagem.replaceWith(estado);
-            });
-            imagem.src = 'data:' + arquivo.tipo + ';base64,' + arquivo.base64.replace(/\s/g, '');
-            estado.replaceWith(imagem);
-          } catch (erro) {
-            estado.textContent = erro.message;
-          }
-        }
+
       } else {
         const vazio = document.createElement('p');
         vazio.textContent = 'Nenhum arquivo associado.';
@@ -232,6 +219,6 @@ function painelAnexo(registroId, equipagemId, permiteNovo, mostrarFoto) {
     }
   }
   detalhes.addEventListener('toggle', () => { if (detalhes.open) atualizar(); });
-  detalhes.open = mostrarFoto;
+  detalhes.open = Boolean(mostrarFoto);
   return detalhes;
 }
