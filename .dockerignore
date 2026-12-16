@@ -46,3 +46,6 @@
 !capacidade-bailey.js
 
 !leitor-qr.js
+
+!manutencao/
+!manutencao/*.mjs

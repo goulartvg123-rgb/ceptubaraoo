@@ -1007,3 +1007,34 @@ test('Administrador Geral confirma exclusão de foto avulsa no visualizador', as
   await expect(miniatura).toHaveCount(0);
   await expect(page.getByText(/Foto retirada do acervo/)).toBeVisible();
 });
+
+test('calendário do Plano Dinâmico mostra execução vigente e alterna periodicidade', async ({ page }) => {
+  await page.route(base + '/rest/v1/rpc/consultar_preventiva', route => route.fulfill({
+    json: { administracao: false, materiais: [], agenda: [], bloqueios: [], execucoes: [], metas: [] },
+  }));
+  await page.route(base + '/rest/v1/rpc/consultar_calendario_plano_dinamico', route => {
+    const dados = route.request().postDataJSON();
+    expect(dados.p_equipagem).toBe(equipagem.id);
+    expect(dados.p_ano).toBe(2027);
+    const mensal = dados.p_periodicidade === 'M';
+    return route.fulfill({ json: {
+      mesesEncerrados: 1,
+      componentes: [{ id: 'componente-hml', codigo: 'HML', nome: 'Painel', meta: mensal ? 300 : null }],
+      lancamentos: mensal ? [{
+        id: 'revisao-hml', equipagem: equipagem.id, componente: 'componente-hml', periodicidade: 'M',
+        dataExecucao: '2027-01-08', quantidade: 15,
+      }] : [],
+    } });
+  });
+  await simularSessao(page, 'operador');
+  await page.goto('./preventiva.html?ano=2027');
+  const plano = page.locator('#plano-dinamico');
+  await expect(plano.getByRole('heading', { name: 'Plano Dinâmico · Mensal' })).toBeVisible();
+  await expect(plano.getByRole('cell', { name: '25 / 15', exact: true })).toBeVisible();
+  await page.getByLabel('Mês', { exact: true }).selectOption('01');
+  await expect(plano.getByRole('row', { name: /HML · Painel 25 15 10 0 Mês encerrado/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Dia 8.*1 rotinas do plano/ })).toBeVisible();
+  await page.getByLabel('Periodicidade do plano').selectOption('T');
+  await expect(plano.getByRole('heading', { name: 'Plano Dinâmico · Trimestral' })).toBeVisible();
+  await expect(plano.getByText('15', { exact: true })).toHaveCount(0);
+});

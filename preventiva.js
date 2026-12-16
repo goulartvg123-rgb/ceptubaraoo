@@ -2,6 +2,10 @@ const el = id => document.getElementById(id);
 const eq = el('equipagem');
 const ano = el('ano');
 const mes = el('mes');
+const periodicidadePlano = el('periodicidade-plano');
+let planoDinamico;
+let registrosPlano = [];
+let mensagemPlano;
 const form = el('form-preventiva');
 const statusPreventiva = el('status');
 let dadosAno;
@@ -72,7 +76,8 @@ function render() {
   const componente = r => r.codigo + ' · ' + r.nome;
   const bloqueiosVisiveis = bloqueios.filter(b => !mes.value || b.inicio.slice(0, 7) <= periodo && b.fim.slice(0, 7) >= periodo);
   gradeCalendario(agenda, execucoes, bloqueios, metas);
-  el('calendario').replaceChildren(tabela('Calendário', ['Data', 'Componente', 'Periodicidade', 'Procedimento'],
+  renderPlanoDinamico();
+  el('agenda-preventiva').replaceChildren(tabela('Calendário', ['Data', 'Componente', 'Periodicidade', 'Procedimento'],
     selecionar(agenda, 'data').map(r => [data(r.data), componente(r), periodicidades[r.periodicidade], r.procedimento])));
   el('bloqueios').replaceChildren(tabela('Bloqueios', ['Início', 'Fim', 'Motivo'],
     bloqueiosVisiveis.map(r => [data(r.inicio), data(r.fim), r.motivo])));
@@ -115,9 +120,10 @@ function gradeCalendario(agenda, execucoes, bloqueios, metas) {
       const pendentes = metas.filter(m=>m.mes.startsWith(prefixo) && m.saldo>0).length;
       const programadas = agenda.filter(r=>r.data.startsWith(prefixo)).length;
       const feitas = execucoes.filter(r=>r.data.startsWith(prefixo)).length;
+      const rotinas = registrosPlano.filter(r => r.dataExecucao.startsWith(prefixo)).length;
       const b = criar('button','btn alt',opcao.textContent);
       b.type = 'button';
-      b.append(criar('small','',programadas+' previstas · '+feitas+' execuções'+(pendentes?' · '+pendentes+' metas pendentes':'')));
+      b.append(criar('small','',programadas+' previstas · '+feitas+' execuções'+(rotinas?' · '+rotinas+' rotinas do plano':'')+(pendentes?' · '+pendentes+' metas pendentes':'')));
       b.addEventListener('click',() => { mes.value=opcao.value; render(); });
       mesesAno.append(b);
     }
@@ -136,9 +142,11 @@ function gradeCalendario(agenda, execucoes, bloqueios, metas) {
     const iso = ano.value+'-'+mes.value+'-'+String(dia).padStart(2,'0');
     const previstos = agenda.filter(r=>r.data===iso);
     const realizados = execucoes.filter(r=>r.data===iso);
+    const rotinas = registrosPlano.filter(r => r.dataExecucao === iso).length;
     const impedimentos = bloqueios.filter(b=>b.inicio<=iso && b.fim>=iso);
     const rotulosDia = [previstos.length+' previstas',realizados.length+' realizadas',impedimentos.length+' bloqueios'];
-    const b = criar('button',impedimentos.length?'dia-bloqueado':realizados.length?'dia-realizado':previstos.length?'event':'',String(dia));
+    if (rotinas) rotulosDia.push(rotinas + ' rotinas do plano');
+    const b = criar('button',impedimentos.length?'dia-bloqueado':realizados.length || rotinas?'dia-realizado':previstos.length?'event':'',String(dia));
     b.type='button';
     b.setAttribute('aria-label','Dia '+dia+' · '+rotulosDia.join(' · '));
     b.setAttribute('aria-pressed','false');
@@ -152,9 +160,66 @@ function gradeCalendario(agenda, execucoes, bloqueios, metas) {
   grade.append(dias,descricao);
 }
 
+function renderPlanoDinamico() {
+  const area = el('plano-dinamico');
+  if (!planoDinamico) {
+    area.textContent = mensagemPlano ?? '';
+    return;
+  }
+  const titulo = 'Plano Dinâmico · ' + periodicidades[periodicidadePlano.value];
+  const nome = c => c.codigo + ' · ' + c.nome;
+  const estado = { nao_configurada: 'Não configurada', sem_demanda: 'Sem demanda', em_execucao: 'Em execução', concluida: 'Concluída' };
+  const indice = Number(mes.value) - 1;
+  if (mes.value) {
+    area.replaceChildren(tabela(titulo, ['Componente', 'Cota', 'Executado', 'Saldo', 'Excedente', 'Situação'],
+      planoDinamico.map(c => {
+        const m = c.meses[indice];
+        const saldo = m.cota === null ? null : Math.max(0, m.cota - m.executado);
+        const excedente = m.cota === null ? null : Math.max(0, m.executado - m.cota);
+        return [nome(c), m.cota, m.executado, saldo, excedente,
+          c.semArquivo ? 'Cotas não arquivadas' : m.encerrado ? 'Mês encerrado' : estado[c.estado]];
+      })));
+    return;
+  }
+  area.replaceChildren(tabela(titulo, ['Componente', 'Meta anual', 'Executado', 'Saldo', 'Situação',
+    ...Array.from(mes.options).slice(1).map(opcao => opcao.textContent)],
+  planoDinamico.map(c => [nome(c), c.meta, c.executado, c.saldo, estado[c.estado],
+    ...c.meses.map(m => (m.cota ?? '—') + ' / ' + m.executado)])));
+  const legenda = document.createElement('p');
+  legenda.textContent = 'Em cada mês, a primeira quantidade é a cota e a segunda é a execução.';
+  area.prepend(legenda);
+}
+
+async function carregarPlanoDinamico() {
+  planoDinamico = null;
+  registrosPlano = [];
+  mensagemPlano = 'Consultando o Plano Dinâmico…';
+  renderPlanoDinamico();
+  const equipagem = eq.value;
+  const exercicio = Number(ano.value);
+  const periodicidade = periodicidadePlano.value;
+  const atual = () => eq.value === equipagem && Number(ano.value) === exercicio && periodicidadePlano.value === periodicidade;
+  try {
+    const [motor, dados] = await Promise.all([
+      import('./manutencao/calendario.mjs'),
+      CEP.rpc('consultar_calendario_plano_dinamico', { p_equipagem: equipagem, p_ano: exercicio, p_periodicidade: periodicidade }),
+    ]);
+    if (!atual()) return;
+    planoDinamico = motor.apurarCalendario(dados, equipagem, periodicidade, exercicio);
+    registrosPlano = dados.lancamentos;
+  } catch (erro) {
+    if (!atual()) return;
+    mensagemPlano = erro.status === 404 ? 'Plano Dinâmico indisponível neste ambiente.' : erro.message;
+  }
+  render();
+}
+
 async function carregar() {
   if (!ano.checkValidity() || !ano.value) return;
   eq.disabled = ano.disabled = true;
+  planoDinamico = null;
+  registrosPlano = [];
+  mensagemPlano = undefined;
   statusPreventiva.textContent = 'Consultando a programação…';
   try {
     dadosAno = await CEP.rpc('consultar_preventiva', { p_equipagem: eq.value, p_ano: Number(ano.value) });
@@ -165,6 +230,7 @@ async function carregar() {
     form.elements.p_material.replaceChildren(...dadosAno.materiais.map(m => new Option(m.codigo + ' · ' + m.nome, m.id)));
     campos();
     render();
+    void carregarPlanoDinamico();
     statusPreventiva.textContent = ['agenda', 'metas', 'bloqueios', 'execucoes'].every(tipo => !dadosAno[tipo].length)
       ? 'O banco ativo não tem registros de manutenção para esta equipagem em ' + ano.value + '.' : '';
   } catch (error) {
@@ -215,6 +281,7 @@ ano.addEventListener('change', () => {
   carregar();
 });
 mes.addEventListener('change', render);
+periodicidadePlano.addEventListener('change', carregarPlanoDinamico);
 
 CEP.rpc('contexto_equipagens').then(({ geral, equipagens }) => {
   CEPVisual.contexto({ geral, equipagens });
