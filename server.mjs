@@ -19,7 +19,7 @@ const publicFiles = new Set([
   'capacidade.html', 'capacidade.js', 'capacidade-bailey.js', 'materiais.html', 'cautelas.html', 'operacao.html', 'solicitacoes.html',
   'visual-operacional.css', 'visual-operacional.js', 'painel-operacional.js',
   'conta.css', 'sessao.js', 'menu-conta.js', 'administracao.js', 'materiais.js',
-  'navegacao-piloto.js', 'identificacao.html', 'identificacao.js', 'cautelas.js', 'operacao.js', 'solicitacoes.js', 'bailey-integracao.js', 'preventiva.html', 'preventiva.js', 'acervo.html', 'acervo.js', 'qrcode.js', 'leitor-qr.js', 'jsqr.js',
+  'navegacao-piloto.js', 'identificacao.html', 'identificacao.js', 'cautelas.js', 'operacao.js', 'solicitacoes.js', 'bailey-integracao.js', 'preventiva.html', 'preventiva.js', 'acervo.html', 'acervo.js', 'arquivos-missao.js', 'zip-missao.js', 'fflate.js', 'qrcode.js', 'leitor-qr.js', 'jsqr.js',
 ]);
 const planilha = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 const privateFiles = {

@@ -895,3 +895,54 @@ test('ficha de peça fixa o material no lançamento e mostra a foto do acervo', 
   await expect(page.getByText('Alterar carga ou saldo desta peça')).toBeHidden();
   await expect(page.getByText('Vincular foto ou manual do acervo')).toBeHidden();
 });
+
+test('missão recebe ZIP de fotos, documentos, relatórios e vídeos na seção correspondente', async ({ page }) => {
+  const id = '00000000-0000-4000-8000-000000000019';
+  const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aZ1kAAAAASUVORK5CYII=';
+  const anexos: { id: string; categoria: string; nome: string; tipo: string; base64: string }[] = [];
+  await page.route(base + '/rest/v1/rpc/consultar_acervo', route => route.fulfill({
+    json: [{ id, titulo: 'Missão fictícia', tipo: 'missao' }],
+  }));
+  await page.route(base + '/rest/v1/rpc/registrar_arquivo_missao', route => {
+    const dados = route.request().postDataJSON();
+    expect(dados).toMatchObject({ p_registro: id, p_equipagem: equipagem.id });
+    const arquivoId = String(anexos.length + 1);
+    anexos.push({ id: arquivoId, categoria: dados.p_categoria, nome: dados.p_nome, tipo: dados.p_tipo, base64: dados.p_base64 });
+    return route.fulfill({ json: arquivoId });
+  });
+  await page.route(base + '/rest/v1/rpc/consultar_arquivos_missao', route => {
+    const { p_arquivo } = route.request().postDataJSON();
+    return route.fulfill({ json: p_arquivo ? anexos.find(arquivo => arquivo.id === p_arquivo) : anexos });
+  });
+  await simularSessao(page, 'administrador');
+  await page.goto('./acervo.html?equipagem=' + equipagem.id + '&registro=' + id);
+  await page.getByText('Adicionar arquivos à missão', { exact: true }).click();
+  await page.getByLabel('Tipo de arquivo').selectOption('zip');
+  const zip = await page.evaluate(base64 => {
+    const api = (window as any).fflate;
+    const imagem = Uint8Array.from(atob(base64), caractere => caractere.charCodeAt(0));
+    return Array.from(api.zipSync({ 'pasta': { 'campo.png': imagem }, 'outra.png': imagem, 'leia-me.txt': new Uint8Array([1]) }));
+  }, png);
+  await page.getByLabel('Arquivos da missão').setInputFiles({
+    name: 'fotos.zip', mimeType: 'application/zip', buffer: Buffer.from(zip),
+  });
+  await page.getByRole('button', { name: 'Enviar para esta missão' }).click();
+  await expect(page.getByRole('img', { name: 'campo.png' })).toHaveAttribute('src', 'data:image/png;base64,' + png);
+  await expect(page.getByRole('img', { name: 'outra.png' })).toBeVisible();
+  expect(anexos).toHaveLength(2);
+  for (const [categoria, nome, tipo, conteudo] of [
+    ['documento', 'registro.pdf', 'application/pdf', '%PDF-1.4 HML'],
+    ['relatorio', 'relatorio.pdf', 'application/pdf', '%PDF-1.4 HML'],
+    ['video', 'registro.mp4', 'video/mp4', '0000ftypHML'],
+  ]) {
+    await page.getByLabel('Tipo de arquivo').selectOption(categoria);
+    await page.getByLabel('Arquivos da missão').setInputFiles({ name: nome, mimeType: tipo, buffer: Buffer.from(conteudo) });
+    await page.getByRole('button', { name: 'Enviar para esta missão' }).click();
+    await expect(page.getByRole('button', { name: 'Baixar ' + nome, exact: true })).toBeVisible();
+  }
+  await simularSessao(page, 'operador');
+  await page.goto('./acervo.html?equipagem=' + equipagem.id + '&registro=' + id);
+  await expect(page.getByText('Adicionar arquivos à missão', { exact: true })).toHaveCount(0);
+  await page.getByText('Galeria de fotos', { exact: true }).click();
+  await expect(page.getByRole('img', { name: 'campo.png' })).toBeVisible();
+});

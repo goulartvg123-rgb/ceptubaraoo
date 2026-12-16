@@ -44,7 +44,9 @@ function cartao(item) {
       statusAcervo.textContent = 'Não foi possível gerar o QR Code.';
     }
   });
-  secao.append(link, botao, painelAnexo(item.id, eq.value));
+  secao.append(link, botao);
+  if (item.tipo === 'missao') secao.append(painelArquivosMissao(item.id, eq.value, administrativas.has(eq.value)));
+  secao.append(painelAnexo(item.id, eq.value, item.tipo !== 'missao'));
   return secao;
 }
 
@@ -80,6 +82,13 @@ form.addEventListener('submit', async event => {
     const dados = Object.fromEntries(new FormData(form));
     idNovo ??= crypto.randomUUID();
     await CEP.rpc('registrar_acervo', { ...dados, p_data: dados.p_data || null, p_equipagem: eq.value, p_id: idNovo });
+    if (dados.p_tipo === 'missao') {
+      const url = new URL(location.href);
+      url.searchParams.set('equipagem', eq.value);
+      url.searchParams.set('registro', idNovo);
+      location.assign(url);
+      return;
+    }
     idNovo = undefined;
     form.reset();
     const mensagem = await carregar();
@@ -124,10 +133,10 @@ CEP.rpc('contexto_equipagens').then(async ({ geral, equipagens }) => {
   }
 });
 
-function painelAnexo(registroId, equipagemId) {
+function painelAnexo(registroId, equipagemId, permiteNovo) {
   const detalhes = document.createElement('details');
   const resumo = document.createElement('summary');
-  resumo.textContent = 'Anexo privado';
+  resumo.textContent = permiteNovo ? 'Anexo privado' : 'Anexo anterior da missão';
   const corpo = document.createElement('div');
   detalhes.append(resumo, corpo);
   async function atualizar() {
@@ -158,7 +167,7 @@ function painelAnexo(registroId, equipagemId) {
         const vazio = document.createElement('p');
         vazio.textContent = 'Nenhum arquivo associado.';
         corpo.append(vazio);
-        if (!administrativas.has(equipagemId)) return;
+        if (!permiteNovo || !administrativas.has(equipagemId)) return;
         const formulario = document.createElement('form');
         const label = document.createElement('label');
         label.textContent = 'PDF, JPEG ou PNG até 2 MiB ';
