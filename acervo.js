@@ -7,6 +7,7 @@ const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 let registro = uuid.test(parametros.get('registro') || '') ? parametros.get('registro') : null;
 let idNovo;
 let papeis = new Map();
+let administradorGeral = false;
 const categorias = {
   missao: 'Emprego ou missão', foto: 'Registro fotográfico', documento: 'Documento oficial',
   manual: 'Manual oficial', procedimento: 'Procedimento oficial', conhecimento_pratico: 'Conhecimento prático',
@@ -46,8 +47,12 @@ function cartao(item) {
   });
   secao.append(link, botao);
   const papel = papeis.get(eq.value);
-  if (item.tipo === 'missao') secao.append(painelArquivosMissao(item.id, eq.value, papel));
-  if (papel !== 'visitante') secao.append(painelAnexo(item.id, eq.value, item.tipo !== 'missao', item.tipo === 'foto' ? item : null));
+  const podeExcluir = administradorGeral || papel === 'administrador';
+  if (item.tipo === 'missao') secao.append(painelArquivosMissao(item.id, eq.value, papel, podeExcluir));
+  if (papel !== 'visitante' || administradorGeral && ['foto','missao'].includes(item.tipo)) {
+    secao.append(painelAnexo(item.id, eq.value, item.tipo !== 'missao',
+      item.tipo === 'foto' ? item : null, podeExcluir && ['foto','missao'].includes(item.tipo)));
+  }
   return secao;
 }
 
@@ -102,6 +107,7 @@ form.addEventListener('submit', async event => {
 });
 
 CEP.rpc('contexto_equipagens').then(async ({ geral, equipagens }) => {
+  administradorGeral = geral;
   CEPVisual.contexto({ geral, equipagens });
   const permitidas = equipagens;
   papeis = new Map(equipagens.map(e => [e.id, e.papel]));
@@ -134,7 +140,7 @@ CEP.rpc('contexto_equipagens').then(async ({ geral, equipagens }) => {
   }
 });
 
-function painelAnexo(registroId, equipagemId, permiteNovo, mostrarFoto) {
+function painelAnexo(registroId, equipagemId, permiteNovo, mostrarFoto, podeExcluir) {
   const detalhes = document.createElement('details');
   const resumo = document.createElement('summary');
   resumo.textContent = mostrarFoto ? 'Foto do registro' : permiteNovo ? 'Anexo privado' : 'Anexo anterior da missão';
@@ -155,9 +161,16 @@ function painelAnexo(registroId, equipagemId, permiteNovo, mostrarFoto) {
           });
           return conteudo;
         };
-        if (mostrarFoto && ['image/jpeg', 'image/png'].includes(metadados.tipo)) {
+        if ((mostrarFoto || podeExcluir) && ['image/jpeg', 'image/png'].includes(metadados.tipo)) {
           corpo.append(miniaturaAcervo({
-            titulo: mostrarFoto.titulo, descricao: mostrarFoto.descricao, obterArquivo,
+            titulo: mostrarFoto?.titulo || 'Foto anterior da missão', descricao: mostrarFoto?.descricao, obterArquivo,
+            excluir: podeExcluir ? () => CEP.rpc('excluir_foto_acervo', parametros) : null,
+            aoExcluir: async () => {
+              const mensagem = await carregar();
+              statusAcervo.textContent = ['Foto retirada do acervo.', mensagem].filter(Boolean).join(' ');
+              statusAcervo.tabIndex = -1;
+              statusAcervo.focus();
+            },
             nomeArquivo: arquivo => 'Acervo-' + registroId + (arquivo.tipo === 'image/png' ? '.png' : '.jpg'),
           }));
           return;

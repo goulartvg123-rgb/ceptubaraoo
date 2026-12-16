@@ -1,4 +1,4 @@
-function painelArquivosMissao(registroId, equipagemId, papel) {
+function painelArquivosMissao(registroId, equipagemId, papel, podeExcluir) {
   const painel = document.createElement('div');
   painel.className = 'arquivos-missao';
   const parametrosMissao = { p_equipagem: equipagemId, p_registro: registroId };
@@ -80,6 +80,13 @@ function painelArquivosMissao(registroId, equipagemId, papel) {
     if (arquivo.categoria === 'foto') {
       cartao.append(miniaturaAcervo({
         titulo: arquivo.nome, obterArquivo: () => obter(arquivo), nomeArquivo: dados => dados.nome,
+        excluir: podeExcluir ? () => CEP.rpc('excluir_foto_acervo', { ...parametrosMissao, p_arquivo: arquivo.id }) : null,
+        aoExcluir: async () => {
+          consulta = undefined;
+          await atualizar('foto');
+          mensagem.textContent = 'Foto retirada da galeria.';
+          secoes.get('foto').detalhes.querySelector('summary').focus();
+        },
       }), titulo);
       return cartao;
     }
@@ -202,7 +209,7 @@ const observarMiniaturas = new IntersectionObserver(entradas => {
   }
 }, { rootMargin: '120px' });
 
-function miniaturaAcervo({ titulo, descricao, obterArquivo, nomeArquivo }) {
+function miniaturaAcervo({ titulo, descricao, obterArquivo, nomeArquivo, excluir, aoExcluir }) {
   const botao = document.createElement('button');
   botao.type = 'button';
   botao.className = 'miniatura-acervo';
@@ -249,7 +256,12 @@ function miniaturaAcervo({ titulo, descricao, obterArquivo, nomeArquivo }) {
     fechar.textContent = 'Fechar';
     fechar.autofocus = true;
     fechar.addEventListener('click', () => janela.close());
-    janela.addEventListener('close', () => { janela.remove(); botao.focus(); }, { once: true });
+    let removida = false;
+    janela.addEventListener('cancel', evento => { if (fechar.disabled) evento.preventDefault(); });
+    janela.addEventListener('close', () => {
+      janela.remove();
+      if (!removida) botao.focus();
+    }, { once: true });
     janela.append(cabecalho, fechar);
     if (descricao && descricao.trim()) {
       const legenda = document.createElement('p');
@@ -279,6 +291,28 @@ function miniaturaAcervo({ titulo, descricao, obterArquivo, nomeArquivo }) {
       baixar.textContent = 'Baixar foto';
       baixar.addEventListener('click', () => CEP.baixarArquivo(arquivo.base64, arquivo.tipo, nomeArquivo(arquivo)));
       status.replaceWith(ampliada, baixar);
+      if (excluir) {
+        const remover = document.createElement('button');
+        remover.type = 'button';
+        remover.textContent = 'Excluir foto';
+        remover.addEventListener('click', async () => {
+          if (!window.confirm('Retirar esta foto da galeria e do acervo?')) return;
+          remover.disabled = fechar.disabled = baixar.disabled = true;
+          status.textContent = 'Retirando foto…';
+          janela.append(status);
+          try {
+            await excluir();
+            removida = true;
+            janela.close();
+            await aoExcluir();
+          } catch (erro) {
+            status.textContent = erro.message;
+          } finally {
+            remover.disabled = fechar.disabled = baixar.disabled = false;
+          }
+        });
+        janela.append(remover);
+      }
     } catch (erro) {
       status.textContent = erro.message;
     }

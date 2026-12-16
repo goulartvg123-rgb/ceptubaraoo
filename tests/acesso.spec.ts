@@ -979,3 +979,31 @@ test('registro fotográfico avulso abre a miniatura por teclado e oferece downlo
   await expect(visor).toHaveCount(0);
   await expect(miniatura).toBeFocused();
 });
+
+test('Administrador Geral confirma exclusão de foto avulsa no visualizador', async ({ page }) => {
+  const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aZ1kAAAAASUVORK5CYII=';
+  let excluida = false;
+  await page.route(base + '/rest/v1/rpc/consultar_acervo', route => route.fulfill({
+    json: excluida ? [] : [{ id: 'foto-hml', titulo: 'Foto HML', tipo: 'foto' }],
+  }));
+  await page.route(base + '/rest/v1/rpc/acervo_anexo', route => route.fulfill({
+    json: { tipo: 'image/png', base64: route.request().postDataJSON().p_conteudo ? png : null },
+  }));
+  await page.route(base + '/rest/v1/rpc/excluir_foto_acervo', route => {
+    expect(route.request().postDataJSON()).toEqual({ p_equipagem: equipagem.id, p_registro: 'foto-hml' });
+    excluida = true;
+    return route.fulfill({ json: true });
+  });
+  await simularSessao(page, 'visitante', true);
+  await page.goto('./acervo.html');
+  const miniatura = page.getByRole('button', { name: 'Ampliar foto — Foto HML' });
+  await miniatura.click();
+  const excluir = page.getByRole('button', { name: 'Excluir foto' });
+  page.once('dialog', dialogo => dialogo.dismiss());
+  await excluir.click();
+  expect(excluida).toBe(false);
+  page.once('dialog', dialogo => dialogo.accept());
+  await excluir.click();
+  await expect(miniatura).toHaveCount(0);
+  await expect(page.getByText(/Foto retirada do acervo/)).toBeVisible();
+});
