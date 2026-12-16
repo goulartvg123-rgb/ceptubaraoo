@@ -953,3 +953,19 @@ test('missão recebe ZIP de fotos, documentos, relatórios e vídeos na seção 
   await page.getByText('Galeria de fotos', { exact: true }).click();
   await expect(page.getByRole('img', { name: 'campo.png' })).toBeVisible();
 });
+
+test('registro fotográfico avulso exibe a imagem no cartão', async ({ page }) => {
+  const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aZ1kAAAAASUVORK5CYII=';
+  await page.route(base + '/rest/v1/rpc/consultar_acervo', route => route.fulfill({
+    json: [{ id: 'foto-hml', titulo: 'Foto HML', tipo: 'foto' }],
+  }));
+  await page.route(base + '/rest/v1/rpc/acervo_anexo', route => route.fulfill({
+    json: { tipo: 'image/png', base64: route.request().postDataJSON().p_conteudo ? png : null },
+  }));
+  await simularSessao(page, 'operador');
+  await page.goto('./acervo.html');
+  const foto = page.getByRole('img', { name: 'Foto do registro' });
+  await expect(foto).toBeVisible();
+  await expect.poll(() => foto.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+  await expect(page.getByRole('button', { name: 'Baixar anexo' })).toBeVisible();
+});

@@ -47,7 +47,7 @@ function cartao(item) {
   secao.append(link, botao);
   const papel = papeis.get(eq.value);
   if (item.tipo === 'missao') secao.append(painelArquivosMissao(item.id, eq.value, papel));
-  if (papel !== 'visitante') secao.append(painelAnexo(item.id, eq.value, item.tipo !== 'missao'));
+  if (papel !== 'visitante') secao.append(painelAnexo(item.id, eq.value, item.tipo !== 'missao', item.tipo === 'foto'));
   return secao;
 }
 
@@ -134,10 +134,10 @@ CEP.rpc('contexto_equipagens').then(async ({ geral, equipagens }) => {
   }
 });
 
-function painelAnexo(registroId, equipagemId, permiteNovo) {
+function painelAnexo(registroId, equipagemId, permiteNovo, mostrarFoto) {
   const detalhes = document.createElement('details');
   const resumo = document.createElement('summary');
-  resumo.textContent = permiteNovo ? 'Anexo privado' : 'Anexo anterior da missão';
+  resumo.textContent = mostrarFoto ? 'Foto do registro' : permiteNovo ? 'Anexo privado' : 'Anexo anterior da missão';
   const corpo = document.createElement('div');
   detalhes.append(resumo, corpo);
   async function atualizar() {
@@ -147,13 +147,21 @@ function painelAnexo(registroId, equipagemId, permiteNovo) {
       const metadados = await CEP.rpc('acervo_anexo', { ...parametros, p_conteudo: false });
       corpo.replaceChildren();
       if (metadados) {
+        let conteudo;
+        const obterArquivo = async () => {
+          conteudo ??= CEP.rpc('acervo_anexo', { ...parametros, p_conteudo: true }).catch(erro => {
+            conteudo = undefined;
+            throw erro;
+          });
+          return conteudo;
+        };
         const baixar = document.createElement('button');
         baixar.type = 'button';
         baixar.textContent = 'Baixar anexo';
         baixar.addEventListener('click', async () => {
           baixar.disabled = true;
           try {
-            const arquivo = await CEP.rpc('acervo_anexo', { ...parametros, p_conteudo: true });
+            const arquivo = await obterArquivo();
             const extensao = { 'application/pdf': 'pdf', 'image/jpeg': 'jpg', 'image/png': 'png' }[arquivo?.tipo];
             if (!extensao || !arquivo.base64) throw new Error('Anexo indisponível.');
             CEP.baixarArquivo(arquivo.base64, arquivo.tipo, 'Acervo-' + registroId + '.' + extensao);
@@ -164,6 +172,27 @@ function painelAnexo(registroId, equipagemId, permiteNovo) {
           }
         });
         corpo.append(baixar);
+        if (mostrarFoto && ['image/jpeg', 'image/png'].includes(metadados.tipo)) {
+          const estado = document.createElement('p');
+          estado.textContent = 'Carregando foto…';
+          corpo.prepend(estado);
+          try {
+            const arquivo = await obterArquivo();
+            if (arquivo?.tipo !== metadados.tipo || !arquivo.base64) throw new Error('Foto indisponível.');
+            const imagem = document.createElement('img');
+            imagem.className = 'foto-registro-acervo';
+            imagem.alt = 'Foto do registro';
+            imagem.decoding = 'async';
+            imagem.addEventListener('error', () => {
+              estado.textContent = 'A imagem não pôde ser exibida.';
+              imagem.replaceWith(estado);
+            });
+            imagem.src = 'data:' + arquivo.tipo + ';base64,' + arquivo.base64.replace(/\s/g, '');
+            estado.replaceWith(imagem);
+          } catch (erro) {
+            estado.textContent = erro.message;
+          }
+        }
       } else {
         const vazio = document.createElement('p');
         vazio.textContent = 'Nenhum arquivo associado.';
@@ -203,5 +232,6 @@ function painelAnexo(registroId, equipagemId, permiteNovo) {
     }
   }
   detalhes.addEventListener('toggle', () => { if (detalhes.open) atualizar(); });
+  detalhes.open = mostrarFoto;
   return detalhes;
 }
