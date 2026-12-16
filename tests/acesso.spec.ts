@@ -272,6 +272,17 @@ test('administrador emite cautela e registra devolução parcial de item alterad
   await expect(page.getByText('Devolução registrada.')).toBeVisible();
 });
 
+test('Cautelas explica o bloqueio de emissão e aponta para o cadastro de militares', async ({ page }) => {
+  await page.route(base + '/rest/v1/rpc/preparar_cautelas', route => route.fulfill({
+    json: { pode_emitir: false, vinculado: false, militares: [], materiais: [], cautelas: [], pendencias: [] },
+  }));
+  await simularSessao(page, 'administrador', true);
+  await page.goto('./cautelas.html');
+  await expect(page.getByText(/Vincule a conta de quem emite/)).toBeVisible();
+  await expect(page.locator('#orientacao-emissao a')).toHaveAttribute('href', /administracao.html#militares$/);
+  await expect(page.getByRole('button', { name: 'Emitir cautela' })).toBeHidden();
+});
+
 test('administrador cadastra material com carga oficial e saldo apto conferido no celular', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const materiais: object[] = [];
@@ -285,7 +296,8 @@ test('administrador cadastra material com carga oficial e saldo apto conferido n
     materiais.push({ id: 'm-1', codigo: 'HML', nome: 'Material fictício', carga: 10, fisico: 8, apto: 7 });
     await route.fulfill({ json: 'm-1' });
   });
-  await simularSessao(page, 'administrador');
+  await page.route(base + '/rest/v1/rpc/registrar_comprovante_material', route => route.fulfill({ json: null }));
+  await simularSessao(page, 'administrador', true);
   await page.getByRole('link', { name: 'Material-carga e conferências' }).click();
   await page.getByText('Cadastrar material', { exact: true }).first().click();
   await page.getByLabel('Código', { exact: true }).fill('HML');
@@ -294,6 +306,9 @@ test('administrador cadastra material com carga oficial e saldo apto conferido n
   await page.getByLabel('Quantidade apta conferida').fill('7');
   await page.getByLabel('Documento de origem', { exact: true }).fill('HML-01');
   await page.getByLabel('Justificativa de cadastro').fill('HML documento fictício');
+  await page.locator('#cadastro-material input[name=comprovante]').setInputFiles({
+    name: 'hml.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n%%EOF'),
+  });
   await page.getByRole('button', { name: 'Cadastrar material' }).click();
   await expect(page).toHaveURL(/material=m-1$/);
   await expect(page.getByRole('heading', { name: 'Material fictício' })).toBeVisible();
@@ -467,7 +482,8 @@ test('lote documental aparece como presumido e pendente de conferência', async 
     materiais.push({ ...p_itens[0], id: 'hml', fisico: 10, apto: 10, saldo_inicial_presumido: true });
     await route.fulfill({ json: 1 });
   });
-  await simularSessao(page, 'administrador');
+  await page.route(base + '/rest/v1/rpc/registrar_comprovante_material', route => route.fulfill({ json: null }));
+  await simularSessao(page, 'administrador', true);
   await page.getByRole('link', { name: 'Material-carga e conferências' }).click();
   await page.getByText('Lançar carga documental como saldo presumido', { exact: true }).click();
   await page.getByLabel('Documento de origem do lote').fill('HML carga 2026');
@@ -476,6 +492,9 @@ test('lote documental aparece como presumido e pendente de conferência', async 
     buffer: Buffer.from(JSON.stringify([{ codigo: 'HML-1', nome: 'Componente', carga: 10 }])),
   });
   await expect(page.getByText(/1 item na prévia/)).toBeVisible();
+  await page.locator('#carga-presumida input[name=comprovante]').setInputFiles({
+    name: 'hml.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n%%EOF'),
+  });
   await page.getByRole('button', { name: 'Lançar lote presumido' }).click();
   await expect(page.getByText(/Componente · Apto presumido · conferência pendente/)).toBeVisible();
 });
@@ -841,7 +860,8 @@ test('ficha de peça fixa o material no lançamento e mostra a foto do acervo', 
   await page.route('**/privado/manual-fichas-bailey', r=>r.fulfill({
     json:{fichas:{'BAILEY-TRAVESSA-M2':{paginas:[14]}},paginas:{'14':'/9j/4AAQSkZJRgABAQAAAQABAAD/2Q=='}},
   }));
-  await simularSessao(page, 'administrador');
+  await page.route(base + '/rest/v1/rpc/registrar_comprovante_material', route => route.fulfill({ json: null }));
+  await simularSessao(page, 'administrador', true);
   await page.goto('./materiais.html');
   await expect(page.getByText('Alterar carga ou saldo desta peça')).toBeHidden();
   await page.getByRole('link', {name:'Travessa Bailey',exact:true}).click();
@@ -853,6 +873,9 @@ test('ficha de peça fixa o material no lançamento e mostra a foto do acervo', 
   await page.getByLabel('Nova quantidade da carga oficial').fill('17');
   await page.getByLabel('Documento da alteração').fill('Documento HML');
   await page.getByLabel('Justificativa da alteração').fill('Conferência de homologação');
+  await page.locator('#lancamento-material input[name=comprovante]').setInputFiles({
+    name: 'hml.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n%%EOF'),
+  });
   await page.getByRole('button', {name:'Registrar alteração'}).click();
   await expect(page.getByText('Alteração registrada.')).toBeVisible();
   await expect(page.locator('#saldos-ficha-material dd').first()).toHaveText('17');

@@ -102,6 +102,7 @@ iniciar().catch(error => { statusAdmin.textContent = error.message; });
 
 function configurarMilitares(usuarios, label) {
   const painel = el('militares');
+  if (location.hash === '#militares') painel.open = true;
   const selector = el('militar-edicao');
   const salvar = el('salvar-militar');
   const vincular = el('vincular-militar');

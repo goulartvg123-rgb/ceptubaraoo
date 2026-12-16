@@ -1,15 +1,19 @@
 begin;
 do $$
 declare
-  administrador uuid := gen_random_uuid();
-  eq uuid;
+  administrador uuid;
+  geral uuid;
+  eq uuid := gen_random_uuid();
   item uuid;
   conf uuid := gen_random_uuid();
   codigo text := 'HML-'||upper(gen_random_uuid()::text);
   lote jsonb;
   saldo jsonb;
 begin
-  select id into strict eq from gestao.equipagens e where e.codigo='bailey';
+  administrador := gen_random_uuid();
+  select usuario_id into strict geral from gestao.administrador_geral;
+  insert into gestao.equipagens(id,codigo,nome,estado)
+  values(eq,'hml-'||eq,'Equipagem fictícia HML','preparacao');
   insert into auth.users(id,email,aud,role,is_anonymous)
     values(administrador,'cep-hml-'||administrador||'@example.invalid','authenticated','authenticated',false);
   insert into gestao.perfis(usuario_id) values(administrador);
@@ -17,8 +21,11 @@ begin
   set local role authenticated;
   perform set_config('request.jwt.claims',jsonb_build_object('sub',administrador,'role','authenticated')::text,true);
   lote:=jsonb_build_array(jsonb_build_object('codigo',codigo,'nome','HML origem documental','carga',10,'modelo','M2'));
+  perform set_config('request.jwt.claims',jsonb_build_object('sub',geral,'role','authenticated')::text,true);
+  perform public.registrar_comprovante_material(eq,'HML carga 2026',encode(convert_to('%PDF-1.4 HML carga 2026','UTF8'),'base64'));
   assert public.lancar_carga_presumida(eq,'HML carga 2026',lote)=1;
   assert public.lancar_carga_presumida(eq,'HML carga 2026',lote)=1;
+  perform set_config('request.jwt.claims',jsonb_build_object('sub',administrador,'role','authenticated')::text,true);
   select m into strict saldo from jsonb_array_elements(public.consultar_material_carga(eq)->'materiais') m
     where m->>'codigo'=codigo;
   assert saldo->>'saldo_inicial_presumido'='true' and saldo->>'apto'='10' and saldo->>'carga'='10';

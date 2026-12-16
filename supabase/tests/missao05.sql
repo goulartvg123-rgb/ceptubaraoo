@@ -41,7 +41,10 @@ begin
 
   set local role authenticated;
   perform set_config('request.jwt.claims',jsonb_build_object('sub',admin,'role','authenticated')::text,true);
+  perform set_config('request.jwt.claims',jsonb_build_object('sub',geral,'role','authenticated')::text,true);
+  perform public.registrar_comprovante_material(eq,'HML-01',encode(convert_to('%PDF-1.4 HML-01','UTF8'),'base64'));
   perform public.cadastrar_material(eq,material,'HML-M5','HML conferência',null,10,10,'HML-01','HML cadastro');
+  perform set_config('request.jwt.claims',jsonb_build_object('sub',admin,'role','authenticated')::text,true);
   assert public.salvar_grupo_material(eq,grupo,'HML Grupo',array[material])=grupo;
   assert public.salvar_grupo_material(eq,grupo,'HML Grupo atualizado',array[material,material])=grupo;
   begin

@@ -25,13 +25,16 @@
 </section>
 <section id="emissao" hidden>
 <h2>Emitir cautela</h2>
+<p id="situacao-emissao" role="status"></p>
+<p id="orientacao-emissao" hidden><a href="./administracao.html#militares">Cadastrar militar e vincular à conta</a></p>
 <p>O saldo apto pode incluir carga presumida. Consulte o material-carga para verificar a origem de cada item.</p>
 <form id="emitir">
 <label>Recebedor <select name="p_recebedor" required></select></label>
 <label>Entregador <select name="p_entregador" required></select></label>
 <label>Referência do documento <input name="p_documento" maxlength="200" required></label>
 <label>Finalidade <textarea name="p_finalidade" maxlength="500" rows="2" required></textarea></label>
-<p>Informe a quantidade dos materiais cautelados.</p>
+<label>Encontrar material <input id="buscar-material-cautela" type="search" placeholder="Nome ou código da peça"></label>
+<p id="selecao-itens-cautela" role="status"></p>
 <div id="materiais"></div>
 <button type="submit">Emitir cautela</button>
 </form>

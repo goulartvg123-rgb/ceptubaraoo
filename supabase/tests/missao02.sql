@@ -6,7 +6,7 @@ declare
   admin uuid := gen_random_uuid();
   operador uuid := gen_random_uuid();
   id_militar uuid := gen_random_uuid();
-  eq uuid;
+  eq uuid := gen_random_uuid();
   outra uuid;
   material uuid := gen_random_uuid();
   incorporacao uuid := gen_random_uuid();
@@ -28,7 +28,8 @@ declare
 begin
   assert not exists(select 1 from pg_proc where pronamespace='public'::regnamespace and prosecdef);
   select usuario_id into strict geral from gestao.administrador_geral;
-  select id into strict eq from gestao.equipagens where codigo='bailey';
+  insert into gestao.equipagens(id,codigo,nome,estado)
+  values(eq,'hml-'||eq,'Equipagem fictícia HML','preparacao');
   select id into strict outra from gestao.equipagens where codigo='bote';
   insert into auth.users(id,email,aud,role,is_anonymous)
   select id,'cep-hml-'||id||'@example.invalid','authenticated','authenticated',false
@@ -77,6 +78,18 @@ begin
     raise exception 'Administrador gravou fora do escopo';
   exception when insufficient_privilege then null;
   end;
+  perform set_config('request.jwt.claims',jsonb_build_object('sub',geral,'role','authenticated')::text,true);
+  perform public.registrar_comprovante_material(eq,'HML-1',encode(convert_to('%PDF-1.4 HML-1','UTF8'),'base64'));
+  perform public.registrar_comprovante_material(eq,'HML-2',encode(convert_to('%PDF-1.4 HML-2','UTF8'),'base64'));
+  perform public.registrar_comprovante_material(eq,'HML-3',encode(convert_to('%PDF-1.4 HML-3','UTF8'),'base64'));
+  perform public.registrar_comprovante_material(eq,'HML-4',encode(convert_to('%PDF-1.4 HML-4','UTF8'),'base64'));
+  perform public.registrar_comprovante_material(eq,'HML-5',encode(convert_to('%PDF-1.4 HML-5','UTF8'),'base64'));
+  perform public.registrar_comprovante_material(eq,'HML-6',encode(convert_to('%PDF-1.4 HML-6','UTF8'),'base64'));
+  perform public.registrar_comprovante_material(eq,'HML-7',encode(convert_to('%PDF-1.4 HML-7','UTF8'),'base64'));
+  perform public.registrar_comprovante_material(eq,'HML-9',encode(convert_to('%PDF-1.4 HML-9','UTF8'),'base64'));
+  perform public.registrar_comprovante_material(eq,'HML-INICIAL',encode(convert_to('%PDF-1.4 HML-INICIAL','UTF8'),'base64'));
+  perform public.registrar_comprovante_material(eq,'HML-AJUSTE',encode(convert_to('%PDF-1.4 HML-AJUSTE','UTF8'),'base64'));
+  perform public.registrar_comprovante_material(eq,'HML-DESCARGA',encode(convert_to('%PDF-1.4 HML-DESCARGA','UTF8'),'base64'));
   assert public.cadastrar_material(eq,material,'HML-M2','HML material',null,10,8,'HML-1','HML cadastro')=material;
   assert public.cadastrar_material(eq,material,'HML-M2','HML material',null,10,8,'HML-1','HML cadastro')=material;
   perform public.lancar_material(eq,material,incorporacao,'incorporacao',3,'HML-2','HML registro');
@@ -88,8 +101,9 @@ begin
   begin
     perform public.lancar_material(eq,material,gen_random_uuid(),'ajuste_saida',100,'HML-7','HML saldo insuficiente');
     raise exception 'Saldo negativo aceito';
-  exception when check_violation then null;
+  exception when invalid_parameter_value then null;
   end;
+  perform set_config('request.jwt.claims',jsonb_build_object('sub',admin,'role','authenticated')::text,true);
   perform public.emitir_cautela(eq,cautela,id_militar,id_militar,'HML cautela','HML-8',
     jsonb_build_array(jsonb_build_object('material_id',material,'quantidade',2)));
   saldos := public.consultar_material_carga(eq);
@@ -111,7 +125,9 @@ begin
   end;
   assert public.documento_cautela(eq,cautela)->'itens'->0->>'pendente'='1';
 
+  perform set_config('request.jwt.claims',jsonb_build_object('sub',geral,'role','authenticated')::text,true);
   perform public.cadastrar_material(eq,material2,'HML-OUTRO','HML outro',null,5,4,'HML-9','HML teste');
+  perform set_config('request.jwt.claims',jsonb_build_object('sub',admin,'role','authenticated')::text,true);
   perform public.registrar_preventiva(eq,gen_random_uuid(),'meta',material,'2026-11-01',null,null,2,null);
   perform public.registrar_preventiva(eq,gen_random_uuid(),'meta',material2,'2026-11-01',null,null,2,null);
   perform public.registrar_preventiva(eq,gen_random_uuid(),'execucao',material,'2026-11-30',null,'M',5,'HML execução');
@@ -141,14 +157,18 @@ begin
   exception when insufficient_privilege then null;
   end;
 
+  perform set_config('request.jwt.claims',jsonb_build_object('sub',geral,'role','authenticated')::text,true);
   perform public.cadastrar_material(eq,ciclo,'HML-CICLO','HML ciclo',null,20,18,'HML-INICIAL','HML ensaio');
+  perform set_config('request.jwt.claims',jsonb_build_object('sub',admin,'role','authenticated')::text,true);
   assert public.saldos_por_condicao(eq)->(ciclo::text)->>'apto_livre'='18';
   perform public.registrar_conferencia_fisica(eq,conf_ciclo,'parcial',
     jsonb_build_array(jsonb_build_object('material_id',ciclo,'contada',17)));
   assert exists(select 1 from public.detalhar_conferencia(eq,conf_ciclo) where divergencia=-3);
   assert public.saldos_por_condicao(eq)->(ciclo::text)->>'apto_livre'='18';
 
+  perform set_config('request.jwt.claims',jsonb_build_object('sub',geral,'role','authenticated')::text,true);
   perform public.lancar_material(eq,ciclo,gen_random_uuid(),'ajuste_saida',1,'HML-AJUSTE','HML divergência conferida');
+  perform set_config('request.jwt.claims',jsonb_build_object('sub',admin,'role','authenticated')::text,true);
   assert public.saldos_por_condicao(eq)->(ciclo::text)->>'apto_livre'='17';
   perform public.emitir_cautela(eq,cautela_ciclo,id_militar,id_militar,'HML ciclo','HML-CAUTELA',
     jsonb_build_array(jsonb_build_object('material_id',ciclo,'quantidade',8)));
@@ -176,7 +196,9 @@ begin
   assert public.documento_cautela(eq,cautela_ciclo)->>'situacao'='finalizada';
   assert exists(select 1 from jsonb_array_elements(public.consultar_material_carga(eq)->'materiais') m
     where m->>'id'=ciclo::text and m->>'carga'='20' and m->>'fisico'='15' and m->>'apto'='13');
+  perform set_config('request.jwt.claims',jsonb_build_object('sub',geral,'role','authenticated')::text,true);
   perform public.lancar_material(eq,ciclo,gen_random_uuid(),'descarga',2,'HML-DESCARGA','HML regularização da perda');
+  perform set_config('request.jwt.claims',jsonb_build_object('sub',admin,'role','authenticated')::text,true);
   assert exists(select 1 from jsonb_array_elements(public.consultar_material_carga(eq)->'materiais') m
     where m->>'id'=ciclo::text and m->>'carga'='18' and m->>'fisico'='15' and m->>'apto'='13');
   assert exists(select 1 from public.consultar_auditoria_equipagem(eq) where tabela='material_carga' and acao='INSERT');

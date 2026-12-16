@@ -7,6 +7,7 @@ const statusCautelas = el('status');
 const resultado = el('resultado');
 let pendencias = [];
 let administradas = new Set();
+let administradorGeral = false;
 let consultaAdministrativa = new Set();
 const perda = el('registrar-perda');
 const seletorCautela = el('cautela-documento');
@@ -87,6 +88,7 @@ function atualizarCondicao() {
 async function carregar() {
   equipagem.disabled = true;
   el('emissao').hidden = true;
+  emitir.hidden = true;
   el('retorno').hidden = true;
   el('perdas').hidden = true;
   el('lista-cautelas').hidden = true;
@@ -140,6 +142,7 @@ async function carregar() {
     }
     el('materiais').replaceChildren(...dados.materiais.map(m => {
       const rotulo = document.createElement('label');
+      rotulo.dataset.busca = (m.codigo + ' ' + m.nome).toLocaleLowerCase('pt-BR');
       rotulo.textContent = [m.codigo, m.nome, m.apto + ' apto(s)'].join(' · ') + ' ';
       const quantidade = document.createElement('input');
       quantidade.type = 'number';
@@ -150,7 +153,18 @@ async function carregar() {
       rotulo.append(quantidade);
       return rotulo;
     }));
-    el('emissao').hidden = !dados.pode_emitir || !dados.materiais.length;
+    const motivoEmissao = !administradas.has(equipagem.value) ? 'A emissão é feita pelo administrador da equipagem.'
+      : !dados.vinculado ? 'Vincule a conta de quem emite a um militar ativo antes de registrar uma cautela.'
+      : !dados.pode_emitir ? 'A conta atual não pode emitir cautelas nesta equipagem.'
+      : !dados.militares.length ? 'Cadastre os militares que podem receber e entregar material nesta equipagem.'
+      : !dados.materiais.length ? 'Nenhum material apto e livre está disponível para cautela.' : '';
+    el('situacao-emissao').textContent = motivoEmissao;
+    el('orientacao-emissao').hidden = !administradorGeral || !administradas.has(equipagem.value)
+      || (dados.vinculado && dados.militares.length > 0);
+    emitir.hidden = !!motivoEmissao;
+    el('buscar-material-cautela').value = '';
+    filtrarItensCautela();
+    el('emissao').hidden = false;
     receberItem.replaceChildren(...pendencias.map(p => new Option(
       [p.codigo, p.nome, p.finalidade, p.pendente + ' pendente(s)'].join(' · '), p.id
     )));
@@ -160,14 +174,30 @@ async function carregar() {
     el('retorno').hidden = false;
     el('status-retorno').textContent = !dados.vinculado ? 'Vincule o perfil a um militar ativo para registrar devoluções.'
       : pendencias.length ? '' : 'Nenhum item pendente de devolução.';
-    statusCautelas.textContent = dados.pode_emitir && !dados.materiais.length
-      ? 'Nenhum material apto disponível para emissão.' : '';
+    statusCautelas.textContent = '';
   } catch (error) {
     statusCautelas.textContent = error.message;
   } finally {
     equipagem.disabled = false;
   }
 }
+
+function filtrarItensCautela() {
+  const busca = el('buscar-material-cautela').value.trim().toLocaleLowerCase('pt-BR');
+  let selecionados = 0;
+  let visiveis = 0;
+  for (const rotulo of el('materiais').querySelectorAll('label')) {
+    const selecionado = Number(rotulo.querySelector('input').value) > 0;
+    if (selecionado) selecionados++;
+    rotulo.hidden = !selecionado && !rotulo.dataset.busca.includes(busca);
+    if (!rotulo.hidden) visiveis++;
+  }
+  el('selecao-itens-cautela').textContent = visiveis
+    ? selecionados + ' item(ns) selecionado(s).'
+    : 'Nenhum material corresponde à busca.';
+}
+el('buscar-material-cautela').addEventListener('input', filtrarItensCautela);
+el('materiais').addEventListener('input', filtrarItensCautela);
 
 function vincular(form, rpc, preparar, mensagem) {
   let id;
@@ -220,6 +250,7 @@ devolver.elements.p_condicao.addEventListener('change', atualizarCondicao);
 equipagem.addEventListener('change', () => { resultado.textContent = ''; carregar(); });
 CEP.rpc('contexto_equipagens').then(({ geral, equipagens }) => {
   CEPVisual.contexto({ geral, equipagens });
+  administradorGeral = geral === true;
   consultaAdministrativa = new Set(equipagens.filter(e => e.papel === 'administrador').map(e => e.id));
   administradas = new Set(equipagens.filter(e => e.papel === 'administrador').map(e => e.id));
   const permitidas = equipagens.filter(e => ['administrador', 'operador'].includes(e.papel));

@@ -23,6 +23,7 @@
 <label>Carga oficial inicial <input name="p_carga" type="number" min="0" max="2147483647" step="1" required></label>
 <label>Quantidade apta conferida <input name="p_aptos" type="number" min="0" max="2147483647" step="1" required></label>
 <label>Documento de origem <input name="p_documento" required maxlength="200"></label>
+<label>Documento de respaldo em PDF <input name="comprovante" type="file" accept="application/pdf,.pdf" required></label>
 <label>Justificativa de cadastro <textarea name="p_justificativa" required maxlength="1000" rows="2"></textarea></label>
 <button type="submit">Cadastrar material</button>
 </form>
@@ -31,6 +32,7 @@
 <form id="carga-presumida">
 <p>Importe o JSON da equipagem selecionada. Cada item deve ter código, nome, carga inteira e, quando aplicável, modelo. A carga inicial entra como apta presumida, com conferência pendente.</p>
 <label>Documento de origem do lote <input name="documento" maxlength="200" required></label>
+<label>Documento de respaldo em PDF <input name="comprovante" type="file" accept="application/pdf,.pdf" required></label>
 <label>Arquivo JSON da equipagem <input name="arquivo" type="file" accept=".json,application/json" required></label>
 <p id="previa-presumida" role="status"></p>
 <button type="submit" disabled>Lançar lote presumido</button>
@@ -87,6 +89,7 @@
 </select></label>
 <label><span id="rotulo-quantidade-material">Quantidade</span> <input name="p_quantidade" type="number" min="0" max="2147483647" step="1" required></label>
 <label>Documento da alteração <input name="p_documento" required maxlength="200"></label>
+<label>Documento de respaldo em PDF <input name="comprovante" type="file" accept="application/pdf,.pdf" required></label>
 <label>Justificativa da alteração <textarea name="p_justificativa" required maxlength="1000" rows="2"></textarea></label>
 <button type="submit">Registrar alteração</button>
 </form>

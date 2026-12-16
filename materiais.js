@@ -8,6 +8,7 @@ const resultadoConferencia = el('resultado-conferencia');
 const seletorConferencia = el('conferencia');
 let idConferencia;
 let administrativas = new Set();
+let administradorGeral = false;
 let linhasFiltraveis = [];
 const buscaMaterial = el('buscar-material');
 const filtroModelo = el('filtrar-modelo');
@@ -49,6 +50,15 @@ lancamento.elements.p_tipo.addEventListener('change', rotularQuantidade);
 
 const estadosSaldo = ['cautelado', 'avaliacao', 'manutencao', 'inservivel', 'perdido'];
 
+async function anexarComprovante(equipagem, documento, arquivo) {
+  if (!arquivo || arquivo.size < 8 || arquivo.size > 2097152) {
+    throw new Error('Selecione o documento de respaldo em PDF de até 2 MiB.');
+  }
+  await CEP.rpc('registrar_comprovante_material', {
+    p_equipagem: equipagem, p_documento: documento, p_pdf: await CEP.arquivoBase64(arquivo),
+  });
+}
+
 function vincularCarga(form, rpc, numeros, mensagem, status = el('resultado-carga')) {
   let id;
   form.addEventListener('input', () => { id = undefined; });
@@ -59,16 +69,28 @@ function vincularCarga(form, rpc, numeros, mensagem, status = el('resultado-carg
   });
   form.addEventListener('submit', async event => {
     event.preventDefault();
-    if (!administrativas.has(seletor.value)) return;
+    if (!administradorGeral) return;
     if (form === lancamento && !materialDaFicha) return;
-    const dados = Object.fromEntries(new FormData(form));
+    const { comprovante, ...dados } = Object.fromEntries(new FormData(form));
     if (form === lancamento) dados.p_material = materialDaFicha.id;
     for (const nome of numeros) dados[nome] = Number(dados[nome]);
     const campos = [...form.elements, seletor];
     campos.forEach(campo => { campo.disabled = true; });
     try {
       id ??= crypto.randomUUID();
-      const salvo = await CEP.rpc(rpc, { p_equipagem: seletor.value, p_id: id, ...dados });
+      const equipagem = seletor.value;
+      if (form === lancamento && dados.p_tipo === 'ajuste_entrada' &&
+        (materialDaFicha.carga == null || materialDaFicha.fisico + dados.p_quantidade > materialDaFicha.carga)) {
+        throw new Error('A entrada excede a carga oficial. Registre primeiro a incorporação documentada.');
+      }
+      if (form === lancamento && dados.p_tipo === 'ajuste_saida' && dados.p_quantidade > materialDaFicha.apto) {
+        throw new Error('A saída excede o saldo apto e livre.');
+      }
+      if (rpc === 'cadastrar_material' && dados.p_aptos > dados.p_carga) {
+        throw new Error('A quantidade apta inicial não pode ultrapassar a carga oficial.');
+      }
+      await anexarComprovante(equipagem, dados.p_documento, comprovante);
+      const salvo = await CEP.rpc(rpc, { p_equipagem: equipagem, p_id: id, ...dados });
       if (rpc === 'cadastrar_material' && typeof salvo === 'string' && salvo) {
         location.assign(urlMateriais(salvo));
         return;
@@ -154,7 +176,7 @@ function mostrarFicha(material, condicoes) {
   const admins = administrativas.has(seletor.value);
   selecaoMaterial.value = material.id;
   rotularQuantidade();
-  el('sessao-lancamento').hidden = !admins;
+  el('sessao-lancamento').hidden = !administradorGeral;
   el('conferir-ficha-material').hidden = !admins || material.carga == null;
   el('gerir-referencia-material').hidden = !admins;
   ficha.hidden = false;
@@ -326,7 +348,7 @@ async function consultar() {
       return;
     }
     carregarContagens(materiais);
-    el('gestao-carga').hidden = !administrativas.has(seletor.value);
+    el('gestao-carga').hidden = !administradorGeral;
     seletorConferencia.replaceChildren(new Option('Selecione uma conferência', ''), ...conferencias.map(c =>
       new Option([data(c.criado_em), c.tipo, c.estado].join(' · '), c.id)
     ));
@@ -403,6 +425,7 @@ seletorConferencia.addEventListener('change', async () => {
 });
 CEP.rpc('contexto_equipagens').then(({ geral, equipagens }) => {
   CEPVisual.contexto({ geral, equipagens });
+  administradorGeral = geral === true;
   administrativas = new Set(equipagens.filter(e => e.papel === 'administrador').map(e => e.id));
   const permitidas = equipagens.filter(e => ['administrador', 'operador'].includes(e.papel));
   if (!permitidas.length) {
@@ -456,9 +479,11 @@ arquivoPresumido.addEventListener('change', async () => {
 });
 formPresumido.addEventListener('submit', async event => {
   event.preventDefault();
-  if (!lotePresumido) return;
+  if (!lotePresumido || !administradorGeral) return;
+  const comprovante = formPresumido.elements.comprovante.files[0];
   botaoPresumido.disabled = seletor.disabled = arquivoPresumido.disabled = true;
   try {
+    await anexarComprovante(seletor.value, formPresumido.elements.documento.value, comprovante);
     const quantidade = await CEP.rpc('lancar_carga_presumida', {
       p_equipagem: seletor.value, p_documento: formPresumido.elements.documento.value, p_itens: lotePresumido,
     });
