@@ -31,7 +31,8 @@ const CEPCapacidade = (() => {
     const mapa = await consultarMapa();
     let salvo;
     try { salvo = JSON.parse(sessionStorage.getItem(chaveCenario)); } catch {}
-    if (!salvo || salvo.usuario !== usuario?.id || salvo.equipagem !== eq.id) {
+    const cenarioSalvo = salvo?.usuario === usuario?.id && salvo.equipagem === eq.id ? salvo.cenario : null;
+    if (!cenarioSalvo && mapa?.regraQnt !== true) {
       throw new Error('Selecione um cenário na calculadora e compare com o saldo Supabase.');
     }
     const [{ materiais }, resposta] = await Promise.all([
@@ -49,20 +50,20 @@ const CEPCapacidade = (() => {
       });
       const janela = quadro.contentWindow;
       for (const [campo, valor] of Object.entries({
-        config: salvo.cenario.config, span: salvo.cenario.span, vehicle: salvo.cenario.vehicle,
-        floor: salvo.cenario.floor, model: salvo.cenario.model, condition: salvo.cenario.condition,
-        desired: salvo.cenario.desired,
+        config: cenarioSalvo?.config, span: cenarioSalvo?.span, vehicle: cenarioSalvo?.vehicle,
+        floor: cenarioSalvo?.floor, model: cenarioSalvo?.model ?? 'M2', condition: cenarioSalvo?.condition,
+        desired: cenarioSalvo?.desired,
       })) {
         const controle = janela.document.getElementById('m-' + campo);
         if (!controle) throw new Error('O motor Bailey não disponibilizou o cenário.');
-        controle.value = valor;
+        if (valor !== undefined) controle.value = valor;
       }
       janela.document.querySelectorAll('[data-rate]').forEach(campo => {
-        const taxa = salvo.cenario.rates[campo.dataset.rate];
+        const taxa = cenarioSalvo?.rates[campo.dataset.rate];
         if (typeof taxa === 'number') campo.value = taxa * 100;
       });
       const { referencia, imediata, selecao, usaSaldoPresumido } = janela.calcularCapacidadeSupabase(materiais, mapa);
-      return { referencia: resumir(referencia), imediata: resumir(imediata), selecao, usaSaldoPresumido };
+      return { referencia: resumir(referencia), imediata: resumir(imediata), selecao, usaSaldoPresumido, padrao: !cenarioSalvo, regraQnt: mapa.regraQnt === true };
     } finally {
       quadro.remove();
     }
@@ -140,6 +141,11 @@ const CEPCapacidade = (() => {
         try { window.print(); } finally { document.body.classList.remove('cep-imprimir-capacidade'); }
       });
       comparacao.replaceChildren(titulo, contexto, imprimir);
+      if (mapa?.regraQnt === true) {
+        const origem = document.createElement('p');
+        origem.textContent = 'Itens sem modelo usam a Qnt no M2. O cenário imediato usa o saldo apto e livre.';
+        comparacao.append(origem);
+      }
       if (usaSaldoPresumido) {
         const aviso = document.createElement('p');
         aviso.textContent = 'Estimativa provisória: o saldo operacional inclui material de origem presumida.';

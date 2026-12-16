@@ -22,7 +22,9 @@ function lerCenarioBailey() {
 }
 
 // Carregado no documento privado do motor após as rotinas originais.
-window.calcularCapacidadeSupabase = (materiais, mapa) => {
+window.calcularCapacidadeSupabase = (materiais, documentoMapa) => {
+  const regraQnt = documentoMapa?.regraQnt === true;
+  const mapa = regraQnt ? documentoMapa.vinculos : documentoMapa;
   const linhasMotor = new Set(Array.from({ length: 59 }, (_, i) => Number(V12.Carga_NOV26['A' + (i + 7)])));
   if (!Array.isArray(mapa) || !mapa.length) throw new Error('Mapa documental Bailey indisponível.');
   const porCodigo = new Map(materiais.map(material => [material.codigo, material]));
@@ -30,21 +32,35 @@ window.calcularCapacidadeSupabase = (materiais, mapa) => {
   const imediata = { groups: {}, pieces: {}, dataset: 'supabase-bailey-imediata' };
   const codigos = new Set();
 
-  for (const { codigo, linha, modelo } of mapa) {
+  const linhasVinculadas = new Set();
+  for (const { codigo, linha, modelo, modeloCadastro } of mapa) {
     const material = porCodigo.get(codigo);
     const chave = 'bailey-' + linha + '|' + modelo;
-    if (!linhasMotor.has(linha) || !['M1', 'M2'].includes(modelo) || !material || material.modelo !== modelo
+    const modeloEsperado = regraQnt ? modeloCadastro : modelo;
+    if (!linhasMotor.has(linha) || !['M1', 'M2'].includes(modelo) || !material
+      || (material.modelo ?? null) !== modeloEsperado
+      || (regraQnt && (modelo !== (modeloCadastro ?? 'M2') || linhasVinculadas.has(linha)))
       || codigos.has(codigo) || Object.hasOwn(referencia.groups, chave)
       || ![material.carga, material.apto].every(q => Number.isSafeInteger(q) && q >= 0)) {
       throw new Error('O mapa contém vínculo duplicado, inválido ou sem saldo oficial.');
     }
     codigos.add(codigo);
+    linhasVinculadas.add(linha);
     referencia.groups[chave] = { confirmed: true, physical: material.carga, pool: { available: material.carga } };
     imediata.groups[chave] = { confirmed: true, physical: material.apto, pool: { available: material.apto } };
+    if (regraQnt) {
+      const outroModelo = modelo === 'M1' ? 'M2' : 'M1';
+      const semSaldo = 'bailey-' + linha + '|' + outroModelo;
+      referencia.groups[semSaldo] = { confirmed: true, physical: 0, pool: { available: 0 } };
+      imediata.groups[semSaldo] = { confirmed: true, physical: 0, pool: { available: 0 } };
+    }
   }
 
+  if (regraQnt && linhasVinculadas.size !== linhasMotor.size) {
+    throw new Error('A relação do material-carga está incompleta. Confira o mapa antes de calcular.');
+  }
   const selecao = lerCenarioBailey();
-  if (!mapa.some(item => item.modelo === selecao.model)) throw new Error('O modelo selecionado não tem mapa documentado.');
+  if (!regraQnt && !mapa.some(item => item.modelo === selecao.model)) throw new Error('O modelo selecionado não tem mapa documentado.');
 
   return {
     selecao,

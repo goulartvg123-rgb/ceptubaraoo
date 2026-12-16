@@ -164,6 +164,14 @@ const CEPVisual = (() => {
     if (operacionais.length) {
       mobile.append(link('Material','materiais.html',operacional.id,null,''),link('Emprego','acervo.html',operacional.id,null,''),link('Manutenção','preventiva.html',operacional.id,null,''));
     }
+    if (equipagens.length) {
+      const capacidade = link('Capacidade','capacidade.html',eq,null,'cep-atalho-capacidade');
+      capacidade.setAttribute('aria-label','Capacidade operacional');
+      const icone = criar('span','cep-calculadora','▦');
+      icone.setAttribute('aria-hidden','true');
+      capacidade.prepend(icone);
+      mobile.append(capacidade);
+    }
     const mais = botao('Mais');
     mais.addEventListener('click',() => abrir('Mais',...grupoEq.map(a=>a.cloneNode(true)),...linksMenu.map(a=>a.cloneNode(true))));
     mobile.append(mais);

@@ -727,3 +727,39 @@ test('leitor interpreta QR de metas e abre a aba da equipagem', async ({ page })
   await expect(page).toHaveURL(new RegExp('preventiva[.]html[?]equipagem=' + id + '#metas$'));
   await expect(page.getByRole('heading', { name: 'Metas por componente' })).toBeVisible();
 });
+
+test('Qnt sem modelo alimenta apenas M2 e a barra móvel abre a calculadora', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await simularSessao(page, 'operador');
+  await page.route('**/privado/bailey', route => route.fulfill({
+    contentType: 'text/html',
+    body: `<!doctype html><html><body>
+       <input id="m-config" value="DS"><input id="m-span" value="50">
+       <input id="m-vehicle" value="RODAS"><input id="m-floor" value="MADEIRA">
+       <input id="m-model" value="M2"><input id="m-condition" value="N"><input id="m-desired" value="25">
+       <script>
+       window.V12 = { Carga_NOV26: Object.fromEntries(Array.from({length:59},(_,i)=>['A'+(i+7),i+9])) };
+       window.BaileyCalculate = (_planilha,saldo,cenario)=>({result:{H21:saldo.groups['bailey-9|'+cenario.model].pool.available}});
+       </script></body></html>`,
+  }));
+  const vinculos = Array.from({length:59}, (_, i) => ({
+    codigo:'HML-'+i, linha:i+9, modelo:'M2', modeloCadastro:null,
+  }));
+  await page.route('**/privado/mapa-bailey', route => route.fulfill({ json: {regraQnt:true,vinculos} }));
+  await page.route(base + '/rest/v1/rpc/consultar_material_carga', route => route.fulfill({
+    json: { materiais:vinculos.map(v=>({codigo:v.codigo,modelo:null,carga:20,apto:15})), condicoes:{}, conferencias:[] },
+  }));
+  await page.reload();
+  const painel = page.locator('#capacidade-painel');
+  await expect(painel).toContainText('Cenário padrão do motor · M2');
+  await expect(painel.locator('dd').first()).toHaveText('Classe na condição 20');
+  await expect(painel.locator('dd').nth(1)).toHaveText('Classe na condição 15');
+  await page.getByRole('navigation', { name: 'Acessos móveis' }).getByRole('link', { name:'Capacidade operacional' }).click();
+  await page.getByRole('button', { name:'Capacidade Operacional Bailey' }).click();
+  await page.frameLocator('#motor-bailey').locator('#m-model').fill('M1');
+  await page.getByRole('button', { name:'Comparar capacidades com saldo Supabase' }).click();
+  await expect(page.locator('#comparacao-bailey .card').first()).toContainText('Classe na condição 0');
+  const frame = await page.locator('#motor-bailey').boundingBox();
+  const principal = await page.locator('main').boundingBox();
+  expect(frame!.width / principal!.width).toBeGreaterThan(.85);
+});
