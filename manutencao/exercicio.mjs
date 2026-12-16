@@ -2,10 +2,11 @@ import { apurarMeta, distribuirCotas, redistribuirAposFechamento } from './calcu
 
 // Recebe somente lançamentos vigentes e elegíveis para a meta (inspeção de
 // cobertura ou intervenção específica), após aplicar revisões e exclusões.
-export function apurarExercicio(chave, meta, lancamentos, mesesEncerrados, cotasArquivadas) {
+export function apurarExercicio(chave, meta, lancamentos, mesesEncerrados, cotasArquivadas, mesInicio = 1) {
   const { equipagem, componente, periodicidade, exercicio } = chave;
   if (!Number.isInteger(exercicio) || exercicio < 1 || exercicio > 9999 ||
       !['M', 'T', 'S', 'A'].includes(periodicidade) || !equipagem || !componente ||
+      !Number.isInteger(mesInicio) || mesInicio < 1 || mesInicio > 12 ||
       !Number.isInteger(mesesEncerrados) || mesesEncerrados < 0 || mesesEncerrados > 12) {
     throw new RangeError('Informe a chave e o período de fechamento do exercício.');
   }
@@ -38,7 +39,8 @@ export function apurarExercicio(chave, meta, lancamentos, mesesEncerrados, cotas
 
   const total = execucao.reduce((soma, valor) => soma + valor, 0);
   const resumo = apurarMeta(meta, total);
-  const cotasOriginais = meta === null ? Array(12).fill(null) : distribuirCotas(meta, 12).cotas;
+  const cotasOriginais = meta === null ? Array(12).fill(null) :
+    [...Array(mesInicio - 1).fill(0), ...distribuirCotas(meta, 13 - mesInicio).cotas];
   let cotas = [...cotasOriginais];
   if (mesesEncerrados === 12) {
     if (!Array.isArray(cotasArquivadas) || cotasArquivadas.length !== 12 ||
@@ -47,7 +49,7 @@ export function apurarExercicio(chave, meta, lancamentos, mesesEncerrados, cotas
     }
     cotas = [...cotasArquivadas];
   } else if (meta > 0) {
-    for (let mes = 0; mes < mesesEncerrados; mes++) {
+    for (let mes = mesInicio - 1; mes < mesesEncerrados; mes++) {
       const futuras = redistribuirAposFechamento(cotas[mes], execucao[mes], cotas.slice(mes + 1)).cotas;
       cotas.splice(mes + 1, futuras.length, ...futuras);
     }

@@ -1038,3 +1038,29 @@ test('calendário do Plano Dinâmico mostra execução vigente e alterna periodi
   await expect(plano.getByRole('heading', { name: 'Plano Dinâmico · Trimestral' })).toBeVisible();
   await expect(plano.getByText('15', { exact: true })).toHaveCount(0);
 });
+
+test('administrador inicializa a meta mensal pela carga e o calendário recarrega', async ({ page }) => {
+  let inicializada = false;
+  await page.route(base + '/rest/v1/rpc/consultar_preventiva', route => route.fulfill({
+    json: { administracao: true, materiais: [], agenda: [], bloqueios: [], execucoes: [], metas: [] },
+  }));
+  await page.route(base + '/rest/v1/rpc/consultar_calendario_plano_dinamico', route => route.fulfill({
+    json: { mesesEncerrados: 0, podeInicializar: true, lancamentos: [], componentes: [{
+      id: 'painel-hml', codigo: 'HML', nome: 'Painel', meta: inicializada ? 300 : null,
+    }] },
+  }));
+  await page.route(base + '/rest/v1/rpc/inicializar_cobertura_plano_dinamico', route => {
+    expect(route.request().postDataJSON()).toMatchObject({ p_equipagem: equipagem.id });
+    inicializada = true;
+    return route.fulfill({ json: 1 });
+  });
+  await simularSessao(page, 'administrador');
+  await page.goto('./preventiva.html');
+  const gerar = page.getByRole('button', { name: 'Gerar metas iniciais pela carga oficial' });
+  await expect(gerar).toBeVisible();
+  page.once('dialog', dialog => dialog.accept());
+  await gerar.click();
+  await expect(page.getByText('Metas iniciais geradas: 1.')).toBeVisible();
+  await expect(page.locator('#plano-dinamico').getByRole('cell', { name: '300', exact: true }).first()).toBeVisible();
+  await expect(gerar).toBeHidden();
+});

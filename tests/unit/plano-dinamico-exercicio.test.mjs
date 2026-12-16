@@ -55,3 +55,8 @@ test('T33–T35: execução repetida pode ultrapassar o universo anual, cada lan
   assert.throws(() => validarQuantidadeIntervencao(31, 300, 30));
   validarQuantidadeIntervencao(31, 300, 31);
 });
+
+test('meta inicial de componente incorporado em outubro ocupa apenas os meses de outubro a dezembro', () => {
+  const resultado = apurarExercicio(chave, 80, [], 9, undefined, 10);
+  assert.deepEqual(resultado.meses.map(m => m.cota), [...Array(9).fill(0), 27, 27, 26]);
+});

@@ -12,11 +12,11 @@ export function apurarCalendario(dados, equipagem, periodicidade, exercicio) {
     const registros = porComponente.get(componente.id) ?? [];
     if (dados.mesesEncerrados === 12 && !componente.cotasArquivadas) {
       // Indicadores históricos podem ser apurados mesmo se não houve arquivamento.
-      const historico = apurarExercicio(chave, componente.meta, registros, 12, Array(12).fill(null));
+      const historico = apurarExercicio(chave, componente.meta, registros, 12, Array(12).fill(null), componente.mesInicio);
       return { ...componente, ...historico, semArquivo: true };
     }
     return { ...componente, ...apurarExercicio(
-      chave, componente.meta, registros, dados.mesesEncerrados, componente.cotasArquivadas,
+      chave, componente.meta, registros, dados.mesesEncerrados, componente.cotasArquivadas, componente.mesInicio,
     ) };
   });
 }

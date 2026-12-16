@@ -3,6 +3,8 @@ const eq = el('equipagem');
 const ano = el('ano');
 const mes = el('mes');
 const periodicidadePlano = el('periodicidade-plano');
+const inicializarCobertura = el('inicializar-cobertura');
+const resultadoCobertura = el('resultado-cobertura');
 let planoDinamico;
 let registrosPlano = [];
 let mensagemPlano;
@@ -194,6 +196,7 @@ async function carregarPlanoDinamico() {
   planoDinamico = null;
   registrosPlano = [];
   mensagemPlano = 'Consultando o Plano Dinâmico…';
+  inicializarCobertura.hidden = true;
   renderPlanoDinamico();
   const equipagem = eq.value;
   const exercicio = Number(ano.value);
@@ -207,6 +210,7 @@ async function carregarPlanoDinamico() {
     if (!atual()) return;
     planoDinamico = motor.apurarCalendario(dados, equipagem, periodicidade, exercicio);
     registrosPlano = dados.lancamentos;
+    inicializarCobertura.hidden = !dados.podeInicializar || !planoDinamico.some(c => c.meta === null);
   } catch (erro) {
     if (!atual()) return;
     mensagemPlano = erro.status === 404 ? 'Plano Dinâmico indisponível neste ambiente.' : erro.message;
@@ -214,9 +218,29 @@ async function carregarPlanoDinamico() {
   render();
 }
 
+inicializarCobertura.addEventListener('click', async () => {
+  const equipagem = eq.value;
+  const exercicio = Number(ano.value);
+  if (!window.confirm('Gerar as metas iniciais de inspeção para os componentes com carga oficial?')) return;
+  inicializarCobertura.disabled = true;
+  resultadoCobertura.textContent = 'Gerando metas…';
+  try {
+    const criadas = await CEP.rpc('inicializar_cobertura_plano_dinamico', { p_equipagem: equipagem, p_ano: exercicio });
+    if (eq.value !== equipagem || Number(ano.value) !== exercicio || periodicidadePlano.value !== 'M') return;
+    resultadoCobertura.textContent = criadas ? 'Metas iniciais geradas: ' + criadas + '.' : 'Nenhuma nova meta gerada.';
+    await carregarPlanoDinamico();
+  } catch (erro) {
+    if (eq.value === equipagem && Number(ano.value) === exercicio) resultadoCobertura.textContent = erro.message;
+  } finally {
+    inicializarCobertura.disabled = false;
+  }
+});
+
 async function carregar() {
   if (!ano.checkValidity() || !ano.value) return;
   eq.disabled = ano.disabled = true;
+  resultadoCobertura.textContent = '';
+  inicializarCobertura.hidden = true;
   planoDinamico = null;
   registrosPlano = [];
   mensagemPlano = undefined;
@@ -281,7 +305,10 @@ ano.addEventListener('change', () => {
   carregar();
 });
 mes.addEventListener('change', render);
-periodicidadePlano.addEventListener('change', carregarPlanoDinamico);
+periodicidadePlano.addEventListener('change', () => {
+  resultadoCobertura.textContent = '';
+  carregarPlanoDinamico();
+});
 
 CEP.rpc('contexto_equipagens').then(({ geral, equipagens }) => {
   CEPVisual.contexto({ geral, equipagens });
