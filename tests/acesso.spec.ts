@@ -339,9 +339,12 @@ test('calendário mensal destaca meta e saldo por componente', async ({ page }) 
   await page.getByRole('link', { name: 'Manutenção', exact: true }).click();
   await page.getByRole('combobox', { name: 'Mês', exact: true }).selectOption('04');
   await expect(page.getByRole('row', { name: /Peça Trimestral Manual de ensaio/ })).toBeVisible();
+  await page.getByRole('link', { name: 'Metas', exact: true }).click();
   await expect(page.getByRole('row', { name: /Peça 5 2 2 3/ })).toBeVisible();
+  await expect(page.getByRole('row', { name: /Peça Trimestral Manual de ensaio/ })).toBeHidden();
+  await expect(page).toHaveURL(/#metas$/);
   await page.getByRole('combobox', { name: 'Mês', exact: true }).selectOption('05');
-  await expect(page.getByText('Manual de ensaio')).toBeHidden();
+  await expect(page.getByRole('row', { name: /Peça 5 2 2 3/ })).toHaveCount(0);
 });
 
 test('acervo diferencia conhecimento prático e gera QR sem incluir o conteúdo', async ({ page }) => {
@@ -622,7 +625,15 @@ test('simulação independente aparece no painel sem preencher a capacidade ofic
   await page.getByRole('button', { name: 'Capacidade Operacional Bailey' }).click();
   const motor = page.frameLocator('#motor-bailey');
   await motor.getByRole('button', { name: /Calcular/ }).click();
-  if (process.env.CEP_SIMULACAO_BAILEY) await expect(motor.locator('#v12-result table')).toBeVisible();
+  if (process.env.CEP_SIMULACAO_BAILEY) {
+    await expect(motor.locator('#v12-result table')).toBeVisible();
+    await motor.getByText('Quantidades manuais do cenário', { exact: true }).click();
+    await motor.locator('#quantidades input').first().fill('0');
+    await motor.getByText('Capacidade adicional', { exact: true }).click();
+    await motor.locator('input[data-base]').first().fill('15');
+    await motor.getByRole('button', { name: /Calcular/ }).click();
+    await expect(motor.getByText('Cenário com reforço', { exact: true })).toBeVisible();
+  }
   await expect.poll(() => page.evaluate(() => sessionStorage.getItem('cep-bailey-ultima-simulacao'))).not.toBeNull();
   await page.goto('./index.html');
   const bailey = page.locator('#capacidade-painel article').filter({hasText:'Ponte Bailey'});
@@ -666,4 +677,36 @@ test('administrador exporta registros antigos sem carregar o arquivo legado', as
   const conteudo = JSON.parse(await readFile(caminho, 'utf8'));
   expect(conteudo.estado_bailey).toEqual({ revisao: 7 });
   expect(conteudo.armazenamento_local['pontes-v3']).toBe('{"notas":["HML"]}');
+});
+
+
+test('leitor interpreta QR de metas e abre a aba da equipagem', async ({ page }) => {
+  const id = '00000000-0000-4000-8000-000000000011';
+  await simularSessao(page, 'administrador');
+  await page.route(base + '/rest/v1/rpc/contexto_equipagens', route => route.fulfill({
+    json: { geral: false, equipagens: [{ ...equipagem, id, papel: 'administrador' }] },
+  }));
+  await page.route(base + '/rest/v1/rpc/consultar_preventiva', route => route.fulfill({
+    json: { administracao: true, materiais: [], agenda: [], bloqueios: [], execucoes: [], metas: [] },
+  }));
+  await page.goto('./identificacao.html');
+  await page.getByRole('combobox', { name: 'Módulo', exact: true }).selectOption('metas');
+  await page.getByRole('button', { name: 'Gerar QR', exact: true }).click();
+  const qr = page.getByRole('img', { name: /QR para/ });
+  const png = Buffer.from((await qr.getAttribute('src'))!.split(',')[1], 'base64');
+  const destino = await page.getByRole('link', { name: 'Abrir identificação' }).getAttribute('href');
+  await page.getByRole('button', { name: 'Ler QR', exact: true }).click();
+  await page.getByLabel('Ou selecione uma foto do QR').setInputFiles({
+    name: 'qr.gif', mimeType: 'image/gif', buffer: png,
+  });
+  await expect(page).toHaveURL(new RegExp('preventiva[.]html[?]equipagem=' + id + '#metas$'));
+  await expect(page.getByRole('heading', { name: 'Metas por componente' })).toBeVisible();
+  await page.evaluate(() => sessionStorage.removeItem('cep_supabase_session'));
+  await page.goto(destino!);
+  await page.getByRole('link', { name: 'Entrar para consultar' }).click();
+  await page.getByLabel('E-mail').fill('cep-hml@example.invalid');
+  await page.getByLabel('Senha', { exact: true }).fill('senha-ficticia-hml');
+  await page.getByRole('button', { name: 'Entrar', exact: true }).click();
+  await expect(page).toHaveURL(new RegExp('preventiva[.]html[?]equipagem=' + id + '#metas$'));
+  await expect(page.getByRole('heading', { name: 'Metas por componente' })).toBeVisible();
 });

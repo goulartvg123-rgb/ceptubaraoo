@@ -19,7 +19,7 @@ const publicFiles = new Set([
   'capacidade.html', 'capacidade.js', 'capacidade-bailey.js', 'materiais.html', 'cautelas.html', 'operacao.html', 'solicitacoes.html',
   'visual-operacional.css', 'visual-operacional.js', 'painel-operacional.js',
   'conta.css', 'sessao.js', 'menu-conta.js', 'administracao.js', 'materiais.js',
-  'navegacao-piloto.js', 'identificacao.html', 'identificacao.js', 'cautelas.js', 'operacao.js', 'solicitacoes.js', 'bailey-integracao.js', 'preventiva.html', 'preventiva.js', 'acervo.html', 'acervo.js', 'qrcode.js',
+  'navegacao-piloto.js', 'identificacao.html', 'identificacao.js', 'cautelas.js', 'operacao.js', 'solicitacoes.js', 'bailey-integracao.js', 'preventiva.html', 'preventiva.js', 'acervo.html', 'acervo.js', 'qrcode.js', 'leitor-qr.js', 'jsqr.js',
 ]);
 const planilha = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 const privateFiles = {
@@ -140,7 +140,7 @@ export function servidor({ privateDir = process.env.CEP_PRIVATE_DIR, autorizar =
     const contentType = filename.endsWith('.js') ? 'text/javascript' : filename.endsWith('.css') ? 'text/css' : 'text/html';
     response.setHeader('Content-Type', contentType + '; charset=utf-8');
     try {
-      const conteudo = await readFile(join(root, filename === 'qrcode.js' ? 'node_modules/qrcode-generator/dist/qrcode.js' : filename));
+      const conteudo = await readFile(join(root, ({ 'qrcode.js': 'node_modules/qrcode-generator/dist/qrcode.js', 'jsqr.js': 'node_modules/jsqr/dist/jsQR.js' })[filename] ?? filename));
       if (filename === 'sessao.js') {
         const config = JSON.stringify({ url: urlSupabase.origin, chavePublicavel: apikey });
         return responder(200, 'globalThis.CEP_CONFIG = ' + config + ';\n' + conteudo.toString('utf8'));

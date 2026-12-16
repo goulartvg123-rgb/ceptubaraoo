@@ -28,6 +28,11 @@ async function carregarConta() {
         const link = document.getElementById('retomar-identificacao');
         const destino = new URL('./identificacao.html', location.href);
         destino.search = parametros.toString();
+        if (parametros.get('abrir') === '1') {
+          sessionStorage.removeItem('cep_identificacao_pendente');
+          location.replace(destino.href);
+          return;
+        }
         link.href = destino.href;
         link.hidden = false;
         link.addEventListener('click', () => sessionStorage.removeItem('cep_identificacao_pendente'), { once: true });

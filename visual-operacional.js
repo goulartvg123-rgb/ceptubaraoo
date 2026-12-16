@@ -55,9 +55,22 @@ const CEPVisual = (() => {
   const qr = link('QR','identificacao.html',null,null,'icon-button');
   qr.setAttribute('aria-label','Identificação por QR Code');
   qr.hidden = true;
+  const leitor = botao('Ler QR','btn alt cep-leitor-qr');
+  leitor.hidden = true;
+  leitor.addEventListener('click', async () => {
+    leitor.disabled = true;
+    try {
+      const { abrirLeitor } = await import('./leitor-qr.js');
+      abrirLeitor();
+    } catch {
+      abrir('Leitor de QR Code', criar('p', '', 'Não foi possível carregar o leitor. Use a câmera do aparelho.'));
+    } finally {
+      leitor.disabled = false;
+    }
+  });
   const contaBotao = botao('Conta','btn alt');
   contaBotao.hidden = true;
-  ferramentas.append(conta,sino,qr,contaBotao);
+  ferramentas.append(conta,sino,qr,leitor,contaBotao);
   mast.append(menuBotao,brasao,brand,ferramentas);
   const layout = criar('div','layout');
   const lateral = criar('aside');
@@ -120,7 +133,7 @@ const CEPVisual = (() => {
     identidade = usuario?.user_metadata?.nome || usuario?.email || '';
     perfil = geral ? 'Administrador Geral' : atual?.papel === 'administrador' ? 'Administrador de equipagem' : operacionais.length ? 'Operador' : 'Consulta autenticada';
     conta.replaceChildren(criar('strong','',identidade),criar('small','',perfil));
-    contaBotao.hidden = sino.hidden = false;
+    contaBotao.hidden = sino.hidden = leitor.hidden = false;
     qr.hidden = !equipagens.some(e => e.papel==='administrador');
     const principal = link('Painel Geral','index.html');
     const grupoEq = equipagens.map(e => {

@@ -1,3 +1,26 @@
+function lerCenarioBailey() {
+  const selecao = {
+    config: document.getElementById('m-config').value,
+    span: Number(document.getElementById('m-span').value),
+    vehicle: document.getElementById('m-vehicle').value,
+    floor: document.getElementById('m-floor').value,
+    model: document.getElementById('m-model').value,
+    condition: document.getElementById('m-condition').value,
+    desired: Number(document.getElementById('m-desired').value),
+    rates: {},
+  };
+  if (!Number.isInteger(selecao.span) || selecao.span % 10 || selecao.span < 30 || selecao.span > 210
+    || !Number.isInteger(selecao.desired) || selecao.desired < 1) {
+    throw new Error('Confira o vão e a classe desejada no motor Bailey.');
+  }
+  document.querySelectorAll('[data-rate]').forEach(campo => {
+    const taxa = Number(campo.value);
+    if (campo.value === '' || !Number.isFinite(taxa) || taxa < 0 || taxa > 100) throw new Error('Confira as taxas do cenário.');
+    selecao.rates[campo.dataset.rate] = taxa / 100;
+  });
+  return selecao;
+}
+
 // Carregado no documento privado do motor após as rotinas originais.
 window.calcularCapacidadeSupabase = (materiais, mapa) => {
   const linhasMotor = new Set(Array.from({ length: 59 }, (_, i) => Number(V12.Carga_NOV26['A' + (i + 7)])));
@@ -20,25 +43,7 @@ window.calcularCapacidadeSupabase = (materiais, mapa) => {
     imediata.groups[chave] = { confirmed: true, physical: material.apto, pool: { available: material.apto } };
   }
 
-  const selecao = {
-    config: document.getElementById('m-config').value,
-    span: Number(document.getElementById('m-span').value),
-    vehicle: document.getElementById('m-vehicle').value,
-    floor: document.getElementById('m-floor').value,
-    model: document.getElementById('m-model').value,
-    condition: document.getElementById('m-condition').value,
-    desired: Number(document.getElementById('m-desired').value),
-    rates: {},
-  };
-  if (!Number.isInteger(selecao.span) || selecao.span % 10 || selecao.span < 30 || selecao.span > 210
-    || !Number.isInteger(selecao.desired) || selecao.desired < 1) {
-    throw new Error('Confira o vão e a classe desejada no motor Bailey.');
-  }
-  document.querySelectorAll('[data-rate]').forEach(campo => {
-    const taxa = Number(campo.value);
-    if (campo.value === '' || !Number.isFinite(taxa) || taxa < 0 || taxa > 100) throw new Error('Confira as taxas do cenário.');
-    selecao.rates[campo.dataset.rate] = taxa / 100;
-  });
+  const selecao = lerCenarioBailey();
   if (!mapa.some(item => item.modelo === selecao.model)) throw new Error('O modelo selecionado não tem mapa documentado.');
 
   return {
@@ -67,4 +72,78 @@ if (typeof render === 'function' && typeof navigate === 'function' && typeof V12
   };
   navigate = () => navegarMotor(4);
   navigate();
+}
+
+
+if (document.documentElement.dataset.motor === 'v12-simulacao' && document.getElementById('simulacao')) {
+  const formulario = document.getElementById('simulacao');
+  const modelo = document.getElementById('m-model');
+  const detalhes = document.createElement('details');
+  const titulo = document.createElement('summary');
+  titulo.textContent = 'Capacidade adicional';
+  const instrucao = document.createElement('p');
+  instrucao.textContent = 'Compare o cenário informado com o mesmo cenário acrescido de peças aptas. Informe primeiro o saldo de cada peça que deseja suplementar, usando zero quando não houver saldo.';
+  const entradas = document.createElement('div');
+  entradas.className = 'campos';
+  const saida = document.createElement('section');
+  saida.setAttribute('aria-live', 'polite');
+  saida.hidden = true;
+  detalhes.append(titulo, instrucao, entradas, saida);
+  document.getElementById('saldos').after(detalhes);
+
+  function montarAdicionais() {
+    entradas.replaceChildren(...Array.from(document.querySelectorAll('#quantidades input'), base => {
+      const rotulo = document.createElement('label');
+      rotulo.textContent = base.parentElement.textContent;
+      const quantidade = document.createElement('input');
+      quantidade.type = 'number';
+      quantidade.min = '0';
+      quantidade.step = '1';
+      quantidade.dataset.base = base.id;
+      rotulo.append(quantidade);
+      return rotulo;
+    }));
+    saida.hidden = true;
+  }
+
+  modelo.addEventListener('change', montarAdicionais);
+  formulario.addEventListener('input', () => { saida.hidden = true; });
+  formulario.addEventListener('submit', () => {
+    const adicionais = [...entradas.querySelectorAll('input')].filter(campo => Number(campo.value) > 0);
+    saida.hidden = !adicionais.length;
+    if (!adicionais.length) return;
+    try {
+      const cenario = lerCenarioBailey();
+      const valoresExtras = new Map(adicionais.map(campo => [campo.dataset.base, Number(campo.value)]));
+      const saldo = { dataset: 'simulacao-manual', pieces: {}, groups: {} };
+      const acrescido = { dataset: 'simulacao-adicional', pieces: {}, groups: {} };
+      for (const campo of document.querySelectorAll('#quantidades input')) {
+        const extra = valoresExtras.get(campo.id) ?? 0;
+        if (campo.value === '') {
+          if (extra) throw new Error('Informe o saldo inicial de ' + campo.parentElement.textContent + '.');
+          continue;
+        }
+        const inicial = Number(campo.value);
+        if (![inicial, extra, inicial + extra].every(n => Number.isSafeInteger(n) && n >= 0)) {
+          throw new Error('Informe quantidades inteiras e não negativas.');
+        }
+        const chave = 'bailey-' + campo.id.slice('peca-'.length) + '|' + cenario.model;
+        saldo.groups[chave] = { confirmed: true, physical: inicial, pool: { available: inicial } };
+        acrescido.groups[chave] = { confirmed: true, physical: inicial + extra, pool: { available: inicial + extra } };
+      }
+      const resumo = document.createElement('dl');
+      for (const [nome, estoque] of [['Cenário base', saldo], ['Cenário com reforço', acrescido]]) {
+        const { result } = BaileyCalculate(V12, estoque, cenario);
+        const termo = document.createElement('dt');
+        termo.textContent = nome;
+        const valor = document.createElement('dd');
+        valor.textContent = ['Classe na condição ' + result.H21, result.H24, result.H25].filter(Boolean).join(' · ');
+        resumo.append(termo, valor);
+      }
+      saida.replaceChildren(resumo);
+    } catch (erro) {
+      saida.textContent = erro.message;
+    }
+  });
+  montarAdicionais();
 }

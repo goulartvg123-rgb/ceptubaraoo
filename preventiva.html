@@ -12,6 +12,14 @@
 <label>Ano <input id="ano" type="number" min="1900" max="2200"></label>
 <label>Mês <select id="mes"><option value="">Ano inteiro</option></select></label>
 </section>
+<nav id="abas-preventiva" class="navegacao-piloto" aria-label="Abas de manutenção" hidden>
+<a href="#calendario">Calendário</a>
+<a href="#metas">Metas</a>
+<a href="#bloqueios">Bloqueios</a>
+<a href="#execucoes">Execuções</a>
+<a href="#registro">Registrar manutenção</a>
+<a href="./operacao.html#gestao-manutencao" id="aba-corretiva">Corretiva</a>
+</nav>
 <section id="grade-preventiva" hidden aria-label="Visão do calendário"></section>
 <section id="registro" hidden>
 <h2>Registrar manutenção</h2>
@@ -30,4 +38,7 @@
 <p id="resultado-preventiva" role="status"></p>
 </section>
 <div id="calendario"></div>
+<div id="metas"></div>
+<div id="bloqueios"></div>
+<div id="execucoes"></div>
 </main></body></html>

@@ -6,11 +6,17 @@ const material = form.elements.material;
 const grupo = form.elements.grupo;
 const equipagem = form.elements.equipagem;
 const botoes = {
-  equipagem: ['./materiais.html', 'Equipagem'],
+  equipagem: ['./index.html', 'Equipagem'],
   materiais: ['./materiais.html', 'Material-carga'],
   grupo: ['./materiais.html', 'Grupo de materiais'],
   cautelas: ['./cautelas.html', 'Cautelas e devoluções'],
-  manutencao: ['./preventiva.html', 'Manutenção'],
+  manutencao: ['./preventiva.html#calendario', 'Manutenção · calendário'],
+  metas: ['./preventiva.html#metas', 'Manutenção · metas'],
+  bloqueios: ['./preventiva.html#bloqueios', 'Manutenção · bloqueios'],
+  execucoes: ['./preventiva.html#execucoes', 'Manutenção · execuções'],
+  registro: ['./preventiva.html#registro', 'Manutenção · registrar'],
+  corretiva: ['./operacao.html#gestao-manutencao', 'Manutenção · corretiva'],
+  capacidade: ['./capacidade.html', 'Capacidade operacional'],
   acervo: ['./acervo.html', 'Acervo'],
   historico: ['./operacao.html', 'Histórico operacional'],
 };
@@ -62,6 +68,7 @@ function montarUrl(eq, secao, mat, idGrupo) {
   url.searchParams.set('modulo', secao);
   if (mat) url.searchParams.set('material', mat);
   if (idGrupo) url.searchParams.set('grupo', idGrupo);
+  if (!mat && !idGrupo) url.searchParams.set('abrir', '1');
   return url;
 }
 
@@ -125,6 +132,10 @@ CEP.rpc('contexto_equipagens').then(async ({ geral, equipagens }) => {
     const link = new URL(botoes[moduloAtual][0], location.href);
     link.searchParams.set('equipagem', eqAtual);
     if (matAtual) link.searchParams.set('material', matAtual);
+    if (!matAtual && !grupoAtual && ref.get('abrir') === '1') {
+      location.replace(link.href);
+      return;
+    }
     el('abrir-modulo-identificacao').href = link.href;
     el('destino-identificacao').hidden = false;
     estado.textContent = '';
@@ -145,7 +156,7 @@ CEP.rpc('contexto_equipagens').then(async ({ geral, equipagens }) => {
     const entrar = el('entrar-identificacao');
     entrar.hidden = false;
     if (destinoValido) entrar.addEventListener('click', () => {
-      sessionStorage.setItem('cep_identificacao_pendente', montarUrl(eqAtual, moduloAtual, matAtual, grupoAtual).search);
+      sessionStorage.setItem('cep_identificacao_pendente', location.search);
     });
   }
 });

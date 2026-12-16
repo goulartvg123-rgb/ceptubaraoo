@@ -70,16 +70,35 @@ function render() {
   const componente = r => r.codigo + ' · ' + r.nome;
   const bloqueiosVisiveis = bloqueios.filter(b => !mes.value || b.inicio.slice(0, 7) <= periodo && b.fim.slice(0, 7) >= periodo);
   gradeCalendario(agenda, execucoes, bloqueios, metas);
-  el('calendario').replaceChildren(
-    tabela('Calendário', ['Data', 'Componente', 'Periodicidade', 'Procedimento'],
-      selecionar(agenda, 'data').map(r => [data(r.data), componente(r), periodicidades[r.periodicidade], r.procedimento])),
-    tabela('Bloqueios', ['Início', 'Fim', 'Motivo'], bloqueiosVisiveis.map(r => [data(r.inicio), data(r.fim), r.motivo])),
-    tabela('Metas por componente', ['Mês', 'Componente', 'Meta', 'Realizado', 'Cumprido', 'Saldo'],
-      selecionar(metas, 'mes').map(r => [r.mes.slice(0, 7), componente(r), r.meta, r.realizado, r.cumprido, r.saldo])),
-    tabela('Execuções', ['Data', 'Componente', 'Periodicidade', 'Quantidade', 'Observação'],
-      selecionar(execucoes, 'data').map(r => [data(r.data), componente(r), periodicidades[r.periodicidade], r.quantidade, r.observacao]))
-  );
+  el('calendario').replaceChildren(tabela('Calendário', ['Data', 'Componente', 'Periodicidade', 'Procedimento'],
+    selecionar(agenda, 'data').map(r => [data(r.data), componente(r), periodicidades[r.periodicidade], r.procedimento])));
+  el('bloqueios').replaceChildren(tabela('Bloqueios', ['Início', 'Fim', 'Motivo'],
+    bloqueiosVisiveis.map(r => [data(r.inicio), data(r.fim), r.motivo])));
+  el('metas').replaceChildren(tabela('Metas por componente', ['Mês', 'Componente', 'Meta', 'Realizado', 'Cumprido', 'Saldo'],
+    selecionar(metas, 'mes').map(r => [r.mes.slice(0, 7), componente(r), r.meta, r.realizado, r.cumprido, r.saldo])));
+  el('execucoes').replaceChildren(tabela('Execuções', ['Data', 'Componente', 'Periodicidade', 'Quantidade', 'Observação'],
+    selecionar(execucoes, 'data').map(r => [data(r.data), componente(r), periodicidades[r.periodicidade], r.quantidade, r.observacao])));
+  mostrarAba();
 }
+
+function mostrarAba() {
+  const paineis = ['calendario', 'metas', 'bloqueios', 'execucoes', 'registro'];
+  const hash = location.hash.slice(1);
+  const atual = paineis.includes(hash) ? hash : 'calendario';
+  for (const id of paineis) el(id).hidden = !dadosAno || id !== atual;
+  el('grade-preventiva').hidden = !dadosAno || atual !== 'calendario';
+  el('abas-preventiva').hidden = !dadosAno;
+  for (const link of el('abas-preventiva').querySelectorAll('a[href^="#"]')) {
+    if (link.hash === '#' + atual) link.setAttribute('aria-current', 'location');
+    else link.removeAttribute('aria-current');
+  }
+  if (dadosAno) {
+    const corretiva = new URL('./operacao.html#gestao-manutencao', location.href);
+    corretiva.searchParams.set('equipagem', eq.value);
+    el('aba-corretiva').href = corretiva.href;
+  }
+}
+window.addEventListener('hashchange', mostrarAba);
 
 function gradeCalendario(agenda, execucoes, bloqueios, metas) {
   const { criar } = CEPVisual;
@@ -87,7 +106,6 @@ function gradeCalendario(agenda, execucoes, bloqueios, metas) {
   const year = Number(ano.value);
   const texto = criar('h2','','Calendário de manutenção');
   grade.replaceChildren(texto);
-  grade.hidden = false;
   if (!mes.value) {
     const mesesAno = criar('div','calendario-anual');
     for (const opcao of [...mes.options].slice(1)) {
@@ -145,13 +163,10 @@ async function carregar() {
     form.elements.p_material.replaceChildren(...dadosAno.materiais.map(m => new Option(m.codigo + ' · ' + m.nome, m.id)));
     campos();
     render();
-    el('registro').hidden = false;
     statusPreventiva.textContent = '';
   } catch (error) {
     dadosAno = null;
-    el('registro').hidden = true;
-    el('grade-preventiva').hidden = true;
-    el('calendario').replaceChildren();
+    mostrarAba();
     statusPreventiva.textContent = error.message;
   } finally {
     eq.disabled = ano.disabled = false;
