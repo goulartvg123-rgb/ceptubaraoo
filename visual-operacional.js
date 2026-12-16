@@ -146,6 +146,7 @@ const CEPVisual = (() => {
       linksMenu.push(...Object.values(rotas).map(([pagina,nome])=>link(nome,pagina,operacional.id)));
     }
     if (equipagens.length) {
+      if (!operacionais.length) linksMenu.push(link('Acervo e missões','acervo.html',eq));
       linksMenu.push(link('Capacidade operacional','capacidade.html',eq));
       linksMenu.push(link('Solicitar acesso','solicitacoes.html'));
     }

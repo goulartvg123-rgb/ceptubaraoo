@@ -43,7 +43,7 @@ async function carregarConta() {
     document.getElementById('menu-cautelas').hidden = !operacaoAutorizada;
     document.getElementById('menu-operacao').hidden = !operacaoAutorizada;
     document.getElementById('menu-preventiva').hidden = !operacaoAutorizada;
-    document.getElementById('menu-acervo').hidden = !operacaoAutorizada;
+    document.getElementById('menu-acervo').hidden = false;
     const selecionada = new URL(location.href).searchParams.get('equipagem');
     const escopoOperacional = equipagens.find(e => e.id === selecionada && CEPVisual.operavel(e));
     for (const a of menu.querySelectorAll('a[href]')) {

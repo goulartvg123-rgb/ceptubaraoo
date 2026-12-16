@@ -914,7 +914,7 @@ test('missão recebe ZIP de fotos, documentos, relatórios e vídeos na seção 
     const { p_arquivo } = route.request().postDataJSON();
     return route.fulfill({ json: p_arquivo ? anexos.find(arquivo => arquivo.id === p_arquivo) : anexos });
   });
-  await simularSessao(page, 'administrador');
+  await simularSessao(page, 'operador');
   await page.goto('./acervo.html?equipagem=' + equipagem.id + '&registro=' + id);
   await page.getByText('Adicionar arquivos à missão', { exact: true }).click();
   await page.getByLabel('Tipo de arquivo').selectOption('zip');
@@ -930,6 +930,11 @@ test('missão recebe ZIP de fotos, documentos, relatórios e vídeos na seção 
   await expect(page.getByRole('img', { name: 'campo.png' })).toHaveAttribute('src', 'data:image/png;base64,' + png);
   await expect(page.getByRole('img', { name: 'outra.png' })).toBeVisible();
   expect(anexos).toHaveLength(2);
+  await expect(page.getByRole('option', {name: 'Documentos', exact: true})).toHaveCount(0);
+  await simularSessao(page, 'administrador');
+  await page.goto('./acervo.html?equipagem=' + equipagem.id + '&registro=' + id);
+  await page.getByText('Adicionar arquivos à missão', { exact: true }).click();
+  await expect(page.getByRole('option', {name: 'ZIP de fotos', exact: true})).toHaveCount(0);
   for (const [categoria, nome, tipo, conteudo] of [
     ['documento', 'registro.pdf', 'application/pdf', '%PDF-1.4 HML'],
     ['relatorio', 'relatorio.pdf', 'application/pdf', '%PDF-1.4 HML'],
@@ -940,9 +945,11 @@ test('missão recebe ZIP de fotos, documentos, relatórios e vídeos na seção 
     await page.getByRole('button', { name: 'Enviar para esta missão' }).click();
     await expect(page.getByRole('button', { name: 'Baixar ' + nome, exact: true })).toBeVisible();
   }
-  await simularSessao(page, 'operador');
-  await page.goto('./acervo.html?equipagem=' + equipagem.id + '&registro=' + id);
+  await simularSessao(page, 'visitante');
+  await page.getByRole('link', {name: 'Acervo e missões', exact: true}).click();
   await expect(page.getByText('Adicionar arquivos à missão', { exact: true })).toHaveCount(0);
+  await expect(page.getByText('Novo registro de acervo', { exact: true })).toBeHidden();
+  await expect(page.getByText('Relatórios', { exact: true })).toHaveCount(0);
   await page.getByText('Galeria de fotos', { exact: true }).click();
   await expect(page.getByRole('img', { name: 'campo.png' })).toBeVisible();
 });

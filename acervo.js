@@ -6,7 +6,7 @@ const parametros = new URLSearchParams(location.search);
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 let registro = uuid.test(parametros.get('registro') || '') ? parametros.get('registro') : null;
 let idNovo;
-let administrativas = new Set();
+let papeis = new Map();
 const categorias = {
   missao: 'Emprego ou missão', foto: 'Registro fotográfico', documento: 'Documento oficial',
   manual: 'Manual oficial', procedimento: 'Procedimento oficial', conhecimento_pratico: 'Conhecimento prático',
@@ -45,14 +45,15 @@ function cartao(item) {
     }
   });
   secao.append(link, botao);
-  if (item.tipo === 'missao') secao.append(painelArquivosMissao(item.id, eq.value, administrativas.has(eq.value)));
-  secao.append(painelAnexo(item.id, eq.value, item.tipo !== 'missao'));
+  const papel = papeis.get(eq.value);
+  if (item.tipo === 'missao') secao.append(painelArquivosMissao(item.id, eq.value, papel));
+  if (papel !== 'visitante') secao.append(painelAnexo(item.id, eq.value, item.tipo !== 'missao'));
   return secao;
 }
 
 async function carregar() {
   eq.disabled = true;
-  el('cadastro').hidden = !administrativas.has(eq.value) || Boolean(registro);
+  el('cadastro').hidden = papeis.get(eq.value) !== 'administrador' || Boolean(registro);
   el('todos').hidden = !registro;
   try {
     const itens = await CEP.rpc('consultar_acervo', { p_equipagem: eq.value, p_registro: registro });
@@ -102,8 +103,8 @@ form.addEventListener('submit', async event => {
 
 CEP.rpc('contexto_equipagens').then(async ({ geral, equipagens }) => {
   CEPVisual.contexto({ geral, equipagens });
-  const permitidas = equipagens.filter(e => ['administrador', 'operador'].includes(e.papel));
-  administrativas = new Set(permitidas.filter(e => e.papel === 'administrador').map(e => e.id));
+  const permitidas = equipagens;
+  papeis = new Map(equipagens.map(e => [e.id, e.papel]));
   if (!permitidas.length) {
     statusAcervo.textContent = 'Acesso ao acervo indisponível para esta conta.';
     return;
@@ -124,10 +125,10 @@ CEP.rpc('contexto_equipagens').then(async ({ geral, equipagens }) => {
  }).catch(error => {
   statusAcervo.textContent = error.message;
   const indicada = parametros.get('equipagem');
-  if (error.status === 401 && registro && uuid.test(indicada || '')) {
+  if (error.status === 401) {
     const entrar = el('entrar-acervo');
     entrar.hidden = false;
-    entrar.addEventListener('click', () => {
+    if (registro && uuid.test(indicada || '')) entrar.addEventListener('click', () => {
       sessionStorage.setItem('cep_acervo_pendente', JSON.stringify({ equipagem: indicada, registro }));
     });
   }
@@ -167,7 +168,7 @@ function painelAnexo(registroId, equipagemId, permiteNovo) {
         const vazio = document.createElement('p');
         vazio.textContent = 'Nenhum arquivo associado.';
         corpo.append(vazio);
-        if (!permiteNovo || !administrativas.has(equipagemId)) return;
+        if (!permiteNovo || papeis.get(equipagemId) !== 'administrador') return;
         const formulario = document.createElement('form');
         const label = document.createElement('label');
         label.textContent = 'PDF, JPEG ou PNG até 2 MiB ';

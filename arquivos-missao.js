@@ -1,4 +1,4 @@
-function painelArquivosMissao(registroId, equipagemId, podeAnexar) {
+function painelArquivosMissao(registroId, equipagemId, papel) {
   const painel = document.createElement('div');
   painel.className = 'arquivos-missao';
   const parametrosMissao = { p_equipagem: equipagemId, p_registro: registroId };
@@ -18,6 +18,7 @@ function painelArquivosMissao(registroId, equipagemId, podeAnexar) {
   }
 
   for (const [categoria, titulo] of Object.entries(categoriasArquivo)) {
+    if (papel === 'visitante' && categoria !== 'foto') continue;
     const detalhes = document.createElement('details');
     const resumo = document.createElement('summary');
     resumo.textContent = titulo;
@@ -125,7 +126,7 @@ function painelArquivosMissao(registroId, equipagemId, podeAnexar) {
     return cartao;
   }
 
-  if (podeAnexar) {
+  if (papel === 'operador' || papel === 'administrador') {
     const detalhes = document.createElement('details');
     const resumo = document.createElement('summary');
     resumo.textContent = 'Adicionar arquivos à missão';
@@ -140,6 +141,10 @@ function painelArquivosMissao(registroId, equipagemId, podeAnexar) {
       <p data-limite></p>
       <button type="submit">Enviar para esta missão</button>`;
     const { categoria, arquivos } = formulario.elements;
+    const categoriasPermitidas = papel === 'operador' ? ['foto', 'zip'] : ['documento', 'relatorio', 'video'];
+    for (const opcao of [...categoria.options]) {
+      if (!categoriasPermitidas.includes(opcao.value)) opcao.remove();
+    }
     const formatos = { foto: '.jpg,.jpeg,.png', zip: '.zip', documento: '.pdf', relatorio: '.pdf', video: '.mp4,.webm' };
     function configurar() {
       arquivos.value = '';
