@@ -10,6 +10,11 @@ let registrosPlano = [];
 let mensagemPlano;
 const form = el('form-preventiva');
 const procedimentos = el('procedimentos-preventiva');
+const revisarRotina = el('revisar-rotina');
+const seletorRevisao = el('rotina-anterior');
+const resultadosIntervencao = el('resultados-intervencao-plano');
+let rotinasCorrigiveis = [];
+let revisaoAtiva;
 let consultaProcedimentos = 0;
 const statusPreventiva = el('status');
 let dadosAno;
@@ -23,8 +28,19 @@ const periodicidades = { M: 'Mensal', T: 'Trimestral', S: 'Semestral', A: 'Anual
 const rotulos = { meta: 'Meta de componente', agenda: 'Programação', bloqueio: 'Bloqueio de datas',
   execucao: 'Execução preventiva', ocorrencia: 'Abertura de ocorrência', rotina: 'Rotina do Plano Dinâmico' };
 
+function tipoDaRotina() {
+  const periodicidade = form.elements.p_periodicidade.value;
+  if (revisaoAtiva?.periodicidade === periodicidade) return revisaoAtiva.tipo;
+  return periodicidade === 'M' ? 'inspecao' : 'intervencao';
+}
+
 function campos() {
   const tipo = form.elements.p_tipo.value;
+  revisarRotina.hidden = tipo !== 'rotina';
+  resultadosIntervencao.hidden = resultadosIntervencao.disabled =
+    tipo !== 'rotina' || tipoDaRotina() !== 'intervencao';
+  form.elements.justificativa_correcao.required = Boolean(revisaoAtiva && tipo === 'rotina');
+  form.elements.justificativa_correcao.disabled = !form.elements.justificativa_correcao.required;
   const mapa = {
     material: tipo !== 'bloqueio', data: tipo !== 'ocorrencia', fim: tipo === 'bloqueio',
     periodicidade: ['agenda', 'execucao', 'rotina'].includes(tipo), quantidade: ['meta', 'execucao', 'ocorrencia', 'rotina'].includes(tipo),
@@ -69,10 +85,17 @@ async function consultarProcedimentos() {
     if (consulta !== consultaProcedimentos) return;
     corpo.replaceChildren();
     if (rotina) {
+      if (revisaoAtiva?.procedimento_id && parametros.p_material === revisaoAtiva.material_id &&
+          parametros.p_periodicidade === revisaoAtiva.periodicidade && parametros.p_data === revisaoAtiva.data_execucao &&
+          !itens.some(i => i.id === revisaoAtiva.procedimento_id)) {
+        itens.unshift({ id: revisaoAtiva.procedimento_id, documento: revisaoAtiva.documento,
+          revisao: revisaoAtiva.revisao, referencia: 'Versão registrada originalmente' });
+      }
       escolha.required = itens.length > 0;
       escolha.replaceChildren(new Option(itens.length ? 'Selecione o procedimento' : 'Sem procedimento aplicável', ''),
         ...itens.map(i => new Option(i.documento + ' · Revisão ' + i.revisao + ' · ' + i.referencia, i.id)));
       if (itens.some(i => i.id === selecionado)) escolha.value = selecionado;
+      else if (itens.some(i => i.id === revisaoAtiva?.procedimento_id)) escolha.value = revisaoAtiva.procedimento_id;
     }
     if (!itens.length) corpo.textContent = 'Nenhum procedimento ativo para este componente e periodicidade.';
     for (const item of itens) {
@@ -81,6 +104,11 @@ async function consultarProcedimentos() {
       titulo.textContent = item.documento + ' · Revisão ' + item.revisao;
       const texto = document.createElement('p');
       texto.textContent = item.procedimento;
+      if (!item.acervo_id) {
+        bloco.append(titulo);
+        corpo.append(bloco);
+        continue;
+      }
       const link = document.createElement('a');
       const url = new URL('./acervo.html', location.href);
       url.searchParams.set('equipagem', eq.value);
@@ -103,8 +131,42 @@ async function consultarProcedimentos() {
 }
 procedimentos.addEventListener('toggle', consultarProcedimentos);
 form.elements.p_material.addEventListener('change', consultarProcedimentos);
-form.elements.p_periodicidade.addEventListener('change', consultarProcedimentos);
+form.elements.p_periodicidade.addEventListener('change', campos);
 form.elements.p_data.addEventListener('change', consultarProcedimentos);
+
+async function carregarRotinasCorrigiveis() {
+  const equipagem = eq.value;
+  const exercicio = Number(ano.value);
+  const estado = el('estado-revisao-rotina');
+  estado.textContent = 'Consultando rotinas…';
+  try {
+    const itens = await CEP.rpc('listar_rotinas_corrigiveis_plano', { p_equipagem: equipagem, p_ano: exercicio });
+    if (equipagem !== eq.value || exercicio !== Number(ano.value)) return;
+    rotinasCorrigiveis = itens;
+    seletorRevisao.replaceChildren(new Option('Novo lançamento', ''), ...itens.map(i =>
+      new Option([i.data_execucao, i.codigo, periodicidades[i.periodicidade], i.quantidade].join(' · '), i.id)));
+    estado.textContent = itens.length ? '' : 'Nenhuma rotina corrigível no exercício selecionado.';
+  } catch (erro) {
+    estado.textContent = erro.message;
+  }
+}
+revisarRotina.addEventListener('toggle', () => { if (revisarRotina.open && !revisaoAtiva) carregarRotinasCorrigiveis(); });
+seletorRevisao.addEventListener('change', () => {
+  revisaoAtiva = rotinasCorrigiveis.find(i => i.id === seletorRevisao.value);
+  idRegistro = undefined;
+  form.elements.justificativa_correcao.value = '';
+  if (revisaoAtiva) {
+    const camposAnteriores = { p_material: 'material_id', p_periodicidade: 'periodicidade', p_data: 'data_execucao',
+      p_quantidade: 'quantidade', p_texto: 'observacao', p_recuperadas: 'recuperadas', p_indicadas: 'indicadas',
+      p_permanecem: 'permanecem', p_justificativa_resultado: 'justificativa_resultado' };
+    for (const [destino, origem] of Object.entries(camposAnteriores)) {
+      form.elements[destino].value = revisaoAtiva[origem] ?? (['recuperadas','indicadas','permanecem'].includes(origem) ? 0 : '');
+    }
+    form.elements.p_recuperacao_indisponivel.checked = Boolean(revisaoAtiva.recuperacao_indisponivel);
+  }
+  form.elements.p_foto_resultado.value = '';
+  campos();
+});
 
 function tabela(titulo, colunas, linhas) {
   const secao = document.createElement('section');
@@ -350,13 +412,29 @@ form.addEventListener('submit', async event => {
   try {
     idRegistro ??= crypto.randomUUID();
     if (dados.get('p_tipo') === 'rotina') {
-      await CEP.rpc('registrar_rotina_com_procedimento', {
+      const dadosRotina = {
         p_equipagem: eq.value, p_id: idRegistro, p_material: dados.get('p_material'),
-        p_periodicidade: dados.get('p_periodicidade'), p_tipo: dados.get('p_periodicidade') === 'M' ? 'inspecao' : 'intervencao',
+        p_periodicidade: dados.get('p_periodicidade'), p_tipo: tipoDaRotina(),
         p_data: dados.get('p_data'), p_quantidade: Number(dados.get('p_quantidade')),
         p_procedimento: dados.get('p_procedimento') || null, p_observacao: dados.get('p_texto') || null,
-        p_anterior: null, p_justificativa: null,
-      });
+        p_anterior: revisaoAtiva?.id ?? null, p_justificativa: dados.get('justificativa_correcao') || null,
+      };
+      if (dadosRotina.p_tipo === 'intervencao') {
+        delete dadosRotina.p_tipo;
+        const foto = dados.get('p_foto_resultado');
+        if (foto?.size > 2097152) throw new Error('Selecione foto JPEG ou PNG de até 2 MiB.');
+        await CEP.rpc('registrar_intervencao_plano_dinamico', {
+          ...dadosRotina, p_recuperadas: Number(dados.get('p_recuperadas')),
+          p_permanecem: Number(dados.get('p_permanecem')), p_indicadas: Number(dados.get('p_indicadas')),
+          p_recuperacao_indisponivel: dados.has('p_recuperacao_indisponivel'),
+          p_justificativa_resultado: dados.get('p_justificativa_resultado') || null,
+          p_foto_tipo: foto?.size ? foto.type : null, p_foto_base64: foto?.size ? await CEP.arquivoBase64(foto) : null,
+        });
+      } else await CEP.rpc('registrar_rotina_com_procedimento', dadosRotina);
+      revisaoAtiva = undefined;
+      seletorRevisao.value = '';
+      form.elements.p_foto_resultado.value = '';
+      if (revisarRotina.open) void carregarRotinasCorrigiveis();
     } else await CEP.rpc('registrar_preventiva', {
       p_equipagem: eq.value, p_id: idRegistro, p_tipo: dados.get('p_tipo'),
       p_material: dados.get('p_material') || null, p_data: dados.get('p_data') || null, p_fim: dados.get('p_fim') || null,
@@ -374,12 +452,18 @@ form.addEventListener('submit', async event => {
 });
 eq.addEventListener('change', () => {
   idRegistro = undefined;
+  revisaoAtiva = undefined;
+  seletorRevisao.value = '';
+  revisarRotina.open = false;
   form.reset();
   el('resultado-preventiva').textContent = '';
   carregar();
 });
 ano.addEventListener('change', () => {
   if (!ano.value || !ano.checkValidity()) return;
+  revisaoAtiva = undefined;
+  seletorRevisao.value = '';
+  revisarRotina.open = false;
   const url = new URL(location.href);
   url.searchParams.set('ano', ano.value);
   history.replaceState(null, '', url);

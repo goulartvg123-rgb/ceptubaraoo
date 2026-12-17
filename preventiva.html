@@ -28,6 +28,12 @@
 <h2>Registrar manutenção</h2>
 <form id="form-preventiva">
 <label>Tipo de registro <select name="p_tipo" required></select></label>
+<details id="revisar-rotina" hidden>
+<summary>Corrigir uma rotina registrada</summary>
+<label>Rotina a corrigir <select id="rotina-anterior"><option value="">Novo lançamento</option></select></label>
+<label>Justificativa da correção <textarea name="justificativa_correcao" maxlength="1000" rows="2" disabled></textarea></label>
+<p id="estado-revisao-rotina" role="status"></p>
+</details>
 <label id="campo-material">Componente <select name="p_material"></select></label>
 <label id="campo-data"><span>Data</span> <input type="date" name="p_data"></label>
 <label id="campo-fim">Fim do bloqueio <input type="date" name="p_fim"></label>
@@ -41,6 +47,16 @@
 <summary>Procedimentos da equipagem</summary>
 <div id="procedimentos-contexto" aria-live="polite"></div>
 </details>
+<fieldset id="resultados-intervencao-plano" hidden disabled>
+<legend>Resultado da intervenção</legend>
+<label>Quantidade recuperada <input name="p_recuperadas" type="number" min="0" step="1" value="0"></label>
+<label>Quantidade que permanece em manutenção <input name="p_permanecem" type="number" min="0" step="1" value="0"></label>
+<label>Quantidade com possível inservibilidade <input name="p_indicadas" type="number" min="0" step="1" value="0"></label>
+<label><input name="p_recuperacao_indisponivel" type="checkbox"> Houve recuperação de material indisponível</label>
+<label>Justificativa do resultado <textarea name="p_justificativa_resultado" maxlength="1000" rows="2"></textarea></label>
+<label>Foto do resultado <input name="p_foto_resultado" type="file" accept="image/jpeg,image/png"></label>
+<p>A indicação fica registrada no histórico da intervenção. A movimentação de estoque segue o fluxo operacional existente.</p>
+</fieldset>
 <button type="submit">Registrar</button>
 </form>
 <p id="resultado-preventiva" role="status"></p>

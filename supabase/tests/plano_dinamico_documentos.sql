@@ -15,6 +15,8 @@ declare
   procedimento_1 uuid;
   procedimento_2 uuid;
   lancamento uuid := gen_random_uuid();
+  intervencao uuid := gen_random_uuid();
+  correcao uuid := gen_random_uuid();
   dia date := (now() at time zone 'America/Sao_Paulo')::date;
 begin
   select id into strict eq from gestao.equipagens where codigo='bailey';
@@ -96,7 +98,34 @@ begin
     raise exception 'Operador consultou outra equipagem';
   exception when insufficient_privilege then null; end;
 
+  begin
+    perform public.registrar_intervencao_plano_dinamico(eq,intervencao,componente,'M',dia,10,procedimento_2,
+      null,null,null,7,4,0,false,null,null,null);
+    raise exception 'Resultados superiores à quantidade submetida foram aceitos';
+  exception when invalid_parameter_value then null; end;
+  begin
+    perform public.registrar_intervencao_plano_dinamico(eq,intervencao,componente,'M',dia,10,procedimento_2,
+      null,null,null,5,4,1,false,null,null,null);
+    raise exception 'Indicação sem evidência foi aceita';
+  exception when invalid_parameter_value then null; end;
+  assert public.registrar_intervencao_plano_dinamico(eq,intervencao,componente,'M',dia,10,procedimento_2,
+    null,null,null,5,5,0,false,null,null,null)=intervencao;
+  assert public.listar_rotinas_corrigiveis_plano(eq,extract(year from dia)::int)
+    @> jsonb_build_array(jsonb_build_object('id',intervencao,'revisao','02','recuperadas',5));
+  begin
+    perform public.registrar_rotina_com_procedimento(eq,correcao,componente,'M','intervencao',dia,8,
+      procedimento_2,null,intervencao,'Correção fictícia');
+    set constraints gestao.validar_resultado_correcao_plano immediate;
+    raise exception 'Correção descartou resultados';
+  exception when invalid_parameter_value then null; end;
+  assert public.registrar_intervencao_plano_dinamico(eq,correcao,componente,'M',dia,8,procedimento_2,
+    null,intervencao,'Correção fictícia',4,4,0,false,null,null,null)=correcao;
+  set constraints gestao.validar_resultado_correcao_plano immediate;
+
   reset role;
+  assert (select recuperadas=5 from gestao.resultados_rotina_plano_dinamico where lancamento_id=intervencao);
+  assert (select recuperadas=4 from gestao.resultados_rotina_plano_dinamico where lancamento_id=correcao);
+  assert (select procedimento_id=procedimento_2 from gestao.procedimentos_usados_plano_dinamico where lancamento_id=correcao);
   assert (select procedimento_id=procedimento_1 from gestao.procedimentos_usados_plano_dinamico where lancamento_id=lancamento);
   assert (select count(*) from gestao.anexos_acervo where registro_id in (pdf1,pdf2))=2;
   assert (select count(*) from gestao.ativacoes_documentais_plano_dinamico where versao_id in (v1,v2))=2;

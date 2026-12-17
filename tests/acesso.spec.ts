@@ -1216,3 +1216,40 @@ test('rotina do plano envia o vínculo da versão técnica escolhida', async ({ 
   await page.getByRole('button', { name: 'Registrar', exact: true }).click();
   await expect(page.getByText('Registro de manutenção salvo.')).toBeVisible();
 });
+
+test('correção de intervenção conserva a versão utilizada e revisa os resultados', async ({ page }) => {
+  const material = { id: 'painel-hml', codigo: 'HML', nome: 'Painel' };
+  await page.route(base + '/rest/v1/rpc/consultar_preventiva', route => route.fulfill({
+    json: { administracao: false, materiais: [material], agenda: [], bloqueios: [], execucoes: [], metas: [] },
+  }));
+  await page.route(base + '/rest/v1/rpc/consultar_calendario_plano_dinamico', route => route.fulfill({
+    json: { mesesEncerrados: 0, componentes: [], lancamentos: [] },
+  }));
+  await page.route(base + '/rest/v1/rpc/listar_rotinas_corrigiveis_plano', route => route.fulfill({
+    json: [{ id: 'rotina-anterior', material_id: material.id, codigo: material.codigo, nome: material.nome,
+      periodicidade: 'T', tipo: 'intervencao', data_execucao: '2026-12-15', quantidade: 6,
+      observacao: '', procedimento_id: 'versao-usada', documento: 'HML', revisao: '1',
+      recuperadas: 3, permanecem: 3, indicadas: 0 }],
+  }));
+  await page.route(base + '/rest/v1/rpc/procedimentos_plano_na_data', route => route.fulfill({
+    json: [{ id: 'versao-mais-recente', documento: 'HML', revisao: '2', referencia: 'p. 7' }],
+  }));
+  await page.route(base + '/rest/v1/rpc/registrar_intervencao_plano_dinamico', route => {
+    expect(route.request().postDataJSON()).toMatchObject({
+      p_anterior: 'rotina-anterior', p_procedimento: 'versao-usada', p_justificativa: 'Ajuste da conferência',
+      p_quantidade: 6, p_recuperadas: 4, p_permanecem: 2, p_indicadas: 0,
+    });
+    return route.fulfill({ json: 'rotina-corrigida' });
+  });
+  await simularSessao(page, 'operador');
+  await page.goto('./preventiva.html?ano=2026#registro');
+  await page.getByLabel('Tipo de registro').selectOption('rotina');
+  await page.getByText('Corrigir uma rotina registrada', { exact: true }).click();
+  await page.getByLabel('Rotina a corrigir').selectOption('rotina-anterior');
+  await expect(page.getByLabel('Procedimento utilizado')).toHaveValue('versao-usada');
+  await page.getByLabel('Justificativa da correção').fill('Ajuste da conferência');
+  await page.getByLabel('Quantidade recuperada').fill('4');
+  await page.getByLabel('Quantidade que permanece em manutenção').fill('2');
+  await page.getByRole('button', { name: 'Registrar', exact: true }).click();
+  await expect(page.getByText('Registro de manutenção salvo.')).toBeVisible();
+});
