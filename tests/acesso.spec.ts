@@ -1115,3 +1115,29 @@ test('calendário separa o fechamento anual dos indicadores históricos recalcul
   await expect(plano.getByRole('row', { name: /HML · Painel 300 280 20 0/ })).toBeVisible();
   await expect(plano.getByRole('cell', { name: '290', exact: true })).toBeVisible();
 });
+
+test('operador consulta procedimento ativo no lançamento de manutenção', async ({ page }) => {
+  const material = { id: 'painel-hml', codigo: 'HML', nome: 'Painel fictício' };
+  await page.route(base + '/rest/v1/rpc/consultar_preventiva', route => route.fulfill({
+    json: { administracao: false, materiais: [material], agenda: [], bloqueios: [], execucoes: [], metas: [] },
+  }));
+  await page.route(base + '/rest/v1/rpc/consultar_calendario_plano_dinamico', route => route.fulfill({
+    json: { mesesEncerrados: 0, componentes: [], lancamentos: [] },
+  }));
+  await page.route(base + '/rest/v1/rpc/consultar_procedimentos_plano', route => {
+    expect(route.request().postDataJSON()).toEqual({
+      p_equipagem: equipagem.id, p_material: material.id, p_periodicidade: 'M',
+    });
+    return route.fulfill({ json: [{
+      documento: 'anexo-hml', revisao: '2', acervo_id: '00000000-0000-4000-8000-000000000002',
+      referencia: 'p. 7', procedimento: 'Texto fictício para teste', criterios: 'Critério fictício',
+    }] });
+  });
+  await simularSessao(page, 'operador');
+  await page.goto('./preventiva.html#registro');
+  await page.getByText('Procedimentos da equipagem', { exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'anexo-hml · Revisão 2' })).toBeVisible();
+  await expect(page.getByText('Texto fictício para teste')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Documento de origem — p. 7' }))
+    .toHaveAttribute('href', /registro=00000000-0000-4000-8000-000000000002$/);
+});

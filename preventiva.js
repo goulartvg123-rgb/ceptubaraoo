@@ -9,6 +9,8 @@ let planoDinamico;
 let registrosPlano = [];
 let mensagemPlano;
 const form = el('form-preventiva');
+const procedimentos = el('procedimentos-preventiva');
+let consultaProcedimentos = 0;
 const statusPreventiva = el('status');
 let dadosAno;
 let idRegistro;
@@ -36,7 +38,54 @@ function campos() {
   el('campo-data').querySelector('span').textContent = tipo === 'meta' ? 'Primeiro dia do mês da meta' : 'Data';
   form.elements.p_quantidade.min = tipo === 'meta' ? '0' : '1';
   form.querySelector('button').disabled = mapa.material && !form.elements.p_material.options.length;
+  procedimentos.hidden = !mapa.periodicidade || !form.elements.p_material.value;
+  consultarProcedimentos();
+
 }
+
+async function consultarProcedimentos() {
+  const consulta = ++consultaProcedimentos;
+  const corpo = el('procedimentos-contexto');
+  corpo.replaceChildren();
+  if (!procedimentos.open || procedimentos.hidden) return;
+  corpo.textContent = 'Consultando procedimentos…';
+  try {
+    const itens = await CEP.rpc('consultar_procedimentos_plano', {
+      p_equipagem: eq.value, p_material: form.elements.p_material.value,
+      p_periodicidade: form.elements.p_periodicidade.value,
+    });
+    if (consulta !== consultaProcedimentos) return;
+    corpo.replaceChildren();
+    if (!itens.length) corpo.textContent = 'Nenhum procedimento ativo para este componente e periodicidade.';
+    for (const item of itens) {
+      const bloco = document.createElement('article');
+      const titulo = document.createElement('h3');
+      titulo.textContent = item.documento + ' · Revisão ' + item.revisao;
+      const texto = document.createElement('p');
+      texto.textContent = item.procedimento;
+      const link = document.createElement('a');
+      const url = new URL('./acervo.html', location.href);
+      url.searchParams.set('equipagem', eq.value);
+      url.searchParams.set('registro', item.acervo_id);
+      link.href = url.href;
+      link.textContent = 'Documento de origem — ' + item.referencia;
+      bloco.append(titulo, texto);
+      if (item.criterios) {
+        const criterios = document.createElement('p');
+        criterios.textContent = item.criterios;
+        bloco.append(criterios);
+      }
+      bloco.append(link);
+      corpo.append(bloco);
+    }
+  } catch (erro) {
+    if (consulta === consultaProcedimentos) corpo.textContent = erro.status === 404
+      ? 'Consulta documental indisponível neste ambiente.' : erro.message;
+  }
+}
+procedimentos.addEventListener('toggle', consultarProcedimentos);
+form.elements.p_material.addEventListener('change', consultarProcedimentos);
+form.elements.p_periodicidade.addEventListener('change', consultarProcedimentos);
 
 function tabela(titulo, colunas, linhas) {
   const secao = document.createElement('section');

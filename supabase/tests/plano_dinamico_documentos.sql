@@ -1,0 +1,75 @@
+begin;
+do $$
+declare
+  eq uuid := gen_random_uuid();
+  outra uuid := gen_random_uuid();
+  admin uuid := gen_random_uuid();
+  operador uuid := gen_random_uuid();
+  componente uuid := gen_random_uuid();
+  alheio uuid := gen_random_uuid();
+  pdf1 uuid := gen_random_uuid();
+  pdf2 uuid := gen_random_uuid();
+  v1 uuid := gen_random_uuid();
+  v2 uuid := gen_random_uuid();
+  itens jsonb;
+begin
+  insert into gestao.equipagens(id,codigo,nome)
+    values(eq,'hml-'||eq,'Equipagem fictícia'),(outra,'hml-'||outra,'Outra equipagem fictícia');
+  insert into auth.users(id,email,aud,role,is_anonymous)
+    select id,'cep-hml-'||id||'@example.invalid','authenticated','authenticated',false
+    from unnest(array[admin,operador]) id;
+  insert into gestao.perfis(usuario_id) values(admin),(operador);
+  insert into gestao.permissoes(equipagem_id,usuario_id,papel)
+    values(eq,admin,'administrador'),(eq,operador,'operador');
+  insert into gestao.materiais(id,equipagem_id,codigo,nome)
+    values(componente,eq,'HML','Componente fictício'),(alheio,outra,'HML','Outro componente fictício');
+  insert into gestao.acervo_operacional(id,equipagem_id,tipo,natureza,titulo,referencia,descricao,autor)
+    values(pdf1,eq,'manual','oficial','HML PDF 1','HML','',admin),
+      (pdf2,eq,'manual','oficial','HML PDF 2','HML','',admin);
+  insert into gestao.anexos_acervo(registro_id,tipo,conteudo,autor)
+    values(pdf1,'application/pdf',convert_to('%PDF-1.4 HML 1','UTF8'),admin),
+      (pdf2,'application/pdf',convert_to('%PDF-1.4 HML 2','UTF8'),admin);
+  itens := jsonb_build_array(jsonb_build_object('material_id',componente,'periodicidade','M',
+    'referencia','p. 1','procedimento','Texto fictício para teste'));
+
+  set local role authenticated;
+  perform set_config('request.jwt.claims',jsonb_build_object('sub',admin)::text,true);
+  assert public.validar_importacao_procedimentos_plano(eq,itens)='[]'::jsonb;
+  assert jsonb_array_length(public.validar_importacao_procedimentos_plano(eq,itens||itens))=2;
+  assert jsonb_array_length(public.validar_importacao_procedimentos_plano(eq,
+    jsonb_set(itens,'{0,material_id}',to_jsonb(alheio))))=1;
+  assert jsonb_array_length(public.validar_importacao_procedimentos_plano(eq,itens #- '{0,referencia}'))=1;
+  begin
+    perform public.registrar_versao_procedimentos_plano(outra,v1,'HML','01',pdf1,itens);
+    raise exception 'Administrador gravou fora da equipagem';
+  exception when insufficient_privilege then null; end;
+  assert public.registrar_versao_procedimentos_plano(eq,v1,'HML','01',pdf1,itens)=v1;
+  assert public.consultar_procedimentos_plano(eq,componente,'M')='[]'::jsonb;
+  assert public.listar_versoes_procedimentos_plano(eq) @> jsonb_build_array(
+    jsonb_build_object('id',v1,'estado','em_revisao'));
+  assert public.ativar_versao_procedimentos_plano(eq,v1)=v1;
+  assert public.ativar_versao_procedimentos_plano(eq,v1)=v1;
+  assert public.registrar_versao_procedimentos_plano(eq,v2,'HML','02',pdf2,itens)=v2;
+  assert public.consultar_procedimentos_plano(eq,componente,'M')->0->>'revisao'='01';
+  assert public.ativar_versao_procedimentos_plano(eq,v2)=v2;
+  assert public.listar_versoes_procedimentos_plano(eq) @> jsonb_build_array(
+    jsonb_build_object('id',v1,'estado','substituida'));
+
+  perform set_config('request.jwt.claims',jsonb_build_object('sub',operador)::text,true);
+  assert public.consultar_procedimentos_plano(eq,componente,'M')->0->>'revisao'='02';
+  assert public.consultar_procedimentos_plano(eq,componente,'T')='[]'::jsonb;
+  begin
+    perform public.ativar_versao_procedimentos_plano(eq,v1);
+    raise exception 'Operador ativou versão';
+  exception when insufficient_privilege then null; end;
+  begin
+    perform public.consultar_procedimentos_plano(outra,alheio,'M');
+    raise exception 'Operador consultou outra equipagem';
+  exception when insufficient_privilege then null; end;
+
+  reset role;
+  assert (select count(*) from gestao.anexos_acervo where registro_id in (pdf1,pdf2))=2;
+  assert (select count(*) from gestao.ativacoes_documentais_plano_dinamico where versao_id in (v1,v2))=2;
+end;
+$$;
+rollback;

@@ -36,6 +36,10 @@
 </select></label>
 <label id="campo-quantidade">Quantidade <input name="p_quantidade" type="number" min="0" max="2147483647" step="1"></label>
 <label id="campo-texto">Procedimento documentado, observação ou motivo <textarea name="p_texto" rows="2" maxlength="1000"></textarea></label>
+<details id="procedimentos-preventiva" hidden>
+<summary>Procedimentos da equipagem</summary>
+<div id="procedimentos-contexto" aria-live="polite"></div>
+</details>
 <button type="submit">Registrar</button>
 </form>
 <p id="resultado-preventiva" role="status"></p>
