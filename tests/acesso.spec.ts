@@ -241,9 +241,10 @@ test('administrador emite cautela e registra devolução parcial de item alterad
       militares: [{ id: 'militar-1', nome: 'HML militar' }],
     },
   }));
-  await page.route(base + '/rest/v1/rpc/emitir_cautela', async route => {
+  await page.route(base + '/rest/v1/rpc/emitir_cautela_documentada', async route => {
     expect(route.request().postDataJSON()).toMatchObject({
       p_equipagem: equipagem.id, p_documento: 'HML-1', p_finalidade: 'Ensaio',
+      p_destino: 'Local de ensaio', p_previsao_devolucao: '2200-01-01',
       p_itens: [{ material_id: materiais[0].id, quantidade: 4 }],
     });
     pendencias.push({ id: 'item-1', codigo: 'HML', nome: 'Pranchão', finalidade: 'Ensaio', pendente: 4 });
@@ -262,6 +263,8 @@ test('administrador emite cautela e registra devolução parcial de item alterad
   await page.getByLabel('Entregador').selectOption('militar-1');
   await page.getByLabel('Referência do documento').fill('HML-1');
   await page.getByLabel('Finalidade').fill('Ensaio');
+  await page.getByLabel('Destino ou local').fill('Local de ensaio');
+  await page.getByLabel('Previsão de devolução').fill('2200-01-01');
   await page.getByLabel('HML · Pranchão').fill('4');
   await page.getByRole('button', { name: 'Emitir cautela' }).click();
   await expect(page.getByText('Cautela emitida.')).toBeVisible();
@@ -401,7 +404,9 @@ test('administrador baixa o DIEx pela cautela', async ({ page }) => {
       cautelas: [{ id: 'c-1', finalidade: 'HML', pendente: 1, data: '2026-12-05' }] },
   }));
   await page.route(base + '/rest/v1/rpc/documento_cautela', route => route.fulfill({
-    json: { id: 'c-1', finalidade: 'HML', situacao: 'parcial', data: '2026-12-05', itens: [] },
+    json: { id: 'c-1', finalidade: 'HML', situacao: 'parcial', data: '2026-12-05', itens: [],
+      ficha: { destino: 'Local de ensaio', previsao_devolucao: '2026-12-20' },
+      participantes: { autorizador: { nome_completo: 'Administrador HML' } } },
   }));
   await page.route(base + '/rest/v1/rpc/consultar_perdas_cautela', route => route.fulfill({
     json: [{ id: 'p-1', referencia: 'HML-DIEX', quantidade: 1, tem_anexo: true }],
@@ -410,6 +415,9 @@ test('administrador baixa o DIEx pela cautela', async ({ page }) => {
   await simularSessao(page, 'administrador');
   await page.getByRole('link', { name: 'Cautelas e devoluções' }).click();
   await page.getByRole('button', { name: 'Abrir documento' }).click();
+  await expect(page.getByRole('heading', { name: /Cautela de material/ })).toBeVisible();
+  await expect(page.getByText('Administrador HML')).toBeVisible();
+  await expect(page.getByText('Local de ensaio')).toBeVisible();
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Baixar DIEx HML-DIEX' }).click();
   expect((await download).suggestedFilename()).toBe('DIEx-p-1.pdf');

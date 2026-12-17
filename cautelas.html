@@ -3,39 +3,52 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Cautelas e devoluções · CEP Tubarão</title><link rel="stylesheet" href="./conta.css"><link rel="stylesheet" href="./visual-operacional.css">
-<script src="./sessao.js" defer></script><script src="./visual-operacional.js" defer></script><script src="./navegacao-piloto.js" defer></script><script src="./cautelas.js" defer></script>
+<script src="./sessao.js" defer></script><script src="./visual-operacional.js" defer></script><script src="./navegacao-piloto.js" defer></script><script src="./qrcode.js" defer></script><script src="./cautelas.js" defer></script>
 </head>
 <body><main>
 <nav class="navegacao-piloto" aria-label="Módulos" data-navegacao-piloto><a href="./index.html">Página principal</a></nav>
 <h1>Cautelas e devoluções</h1>
 <p id="status" role="status">Consultando seu acesso…</p>
 <section id="escopo" hidden><label>Equipagem <select id="equipagem"></select></label></section>
+<nav class="navegacao-piloto" aria-label="Ações de cautela">
+<a href="#emissao">Nova cautela</a><a href="#lista-cautelas">Consultar cautelas</a><a href="#retorno">Devoluções</a>
+</nav>
 <p id="resultado" role="status"></p>
 <section id="lista-cautelas" hidden>
-<div id="cautelas-classificadas"></div>
 <h2>Cautelas da equipagem</h2>
+<div id="cautelas-classificadas"></div>
 <p id="sem-cautelas" hidden>Nenhuma cautela registrada.</p>
 <label id="selecao-documento">Consultar documento <select id="cautela-documento"></select></label>
 <button id="consultar-cautela" type="button">Abrir documento</button>
 </section>
 <section id="documento-cautela" hidden>
-<h2>Documento de cautela</h2><p>Modelo provisório para homologação</p>
 <div id="conteudo-cautela"></div>
-<button id="imprimir-cautela" type="button">Imprimir documento</button>
+<button id="imprimir-cautela" type="button">Imprimir ou salvar PDF</button>
 </section>
 <section id="emissao" hidden>
 <h2>Emitir cautela</h2>
 <p id="situacao-emissao" role="status"></p>
 <p id="orientacao-emissao" hidden><a href="./administracao.html#militares">Cadastrar militar e vincular à conta</a></p>
-<p>O saldo apto pode incluir carga presumida. Consulte o material-carga para verificar a origem de cada item.</p>
-<form id="emitir">
+<form id="emitir" class="formulario-cautela">
+<fieldset><legend>Participantes</legend>
 <label>Recebedor <select name="p_recebedor" required></select></label>
 <label>Entregador <select name="p_entregador" required></select></label>
+<p id="autorizador-cautela"></p>
+</fieldset>
+<fieldset><legend>Identificação da cautela</legend>
 <label>Referência do documento <input name="p_documento" maxlength="200" required></label>
+<label>OM ou seção <input name="p_om_secao" maxlength="140"></label>
 <label>Finalidade <textarea name="p_finalidade" maxlength="500" rows="2" required></textarea></label>
+<label>Destino ou local <input name="p_destino" maxlength="240" required></label>
+<label>Previsão de devolução <input name="p_previsao_devolucao" type="date" required></label>
+<label>Observações da emissão <textarea name="p_observacao" maxlength="1000" rows="2"></textarea></label>
+</fieldset>
+<fieldset><legend>Relação do material</legend>
 <label>Encontrar material <input id="buscar-material-cautela" type="search" placeholder="Nome ou código da peça"></label>
 <p id="selecao-itens-cautela" role="status"></p>
 <div id="materiais"></div>
+<p>O saldo apto pode incluir carga presumida. Confira a origem em Material-carga.</p>
+</fieldset>
 <button type="submit">Emitir cautela</button>
 </form>
 </section>
@@ -51,7 +64,7 @@
 </form>
 </section>
 <section id="perdas" hidden>
-<h2>Registrar perda documentada</h2>
+<details><summary>Registrar perda documentada</summary>
 <form id="registrar-perda">
 <label>Item pendente para perda <select name="p_item" required></select></label>
 <label>Quantidade da perda <input name="p_quantidade" type="number" min="1" max="2147483647" step="1" required></label>
@@ -60,6 +73,7 @@
 <label>Justificativa da perda <textarea name="p_justificativa" maxlength="1000" required rows="2"></textarea></label>
 <button type="submit">Registrar perda</button>
 </form>
+</details>
 </section>
 <p><a href="./operacao.html">Consultar histórico operacional</a></p>
 </main></body></html>

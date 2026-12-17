@@ -25,7 +25,18 @@ summary{cursor:pointer;margin-block:8px;font-weight:600}
 @media print{
   body.imprimir-cautela main > :not(#documento-cautela){display:none}
   body.imprimir-cautela #documento-cautela{border:none;margin:0}
+  body.imprimir-cautela #conteudo-cautela{color:#000;font:11pt/1.3 Georgia,serif}
 }
+.formulario-cautela fieldset{border:1px solid #dce3dc;border-radius:.5rem;margin:0 0 1rem;min-width:0}
+#conteudo-cautela header{text-align:center;position:relative}
+#conteudo-cautela header img{width:3.5rem;height:auto}
+#conteudo-cautela header .qr-ficha-cautela{width:5rem}
+#conteudo-cautela header p{margin:.2rem 0}
+#conteudo-cautela dl{display:grid;grid-template-columns:minmax(7rem,1fr) 2fr;gap:.35rem .75rem}
+#conteudo-cautela dt{font-weight:650}
+#conteudo-cautela dd{margin:0;overflow-wrap:anywhere}
+.assinaturas-cautela{display:grid;grid-template-columns:repeat(auto-fit,minmax(10rem,1fr));gap:1rem;break-inside:avoid}
+.assinaturas-cautela>div{border-top:1px solid;margin-top:1.5rem;text-align:center;padding-top:.35rem}
 .orientacao-tabela{font-size:.875rem}
 @media(min-width:1050px){.orientacao-tabela{display:none}}
 @media print{.orientacao-tabela{display:none}}
