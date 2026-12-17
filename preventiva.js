@@ -11,6 +11,10 @@ let emProjecao = false;
 let registrosPlano = [];
 let mensagemPlano;
 const form = el('form-preventiva');
+const painelRegistro = el('registro');
+const ancoraRegistro = document.createComment('posição do formulário de manutenção');
+painelRegistro.before(ancoraRegistro);
+let registroNaMeta;
 const procedimentos = el('procedimentos-preventiva');
 const revisarRotina = el('revisar-rotina');
 const seletorRevisao = el('rotina-anterior');
@@ -38,7 +42,7 @@ function tipoDaRotina() {
 
 function campos() {
   const tipo = form.elements.p_tipo.value;
-  revisarRotina.hidden = tipo !== 'rotina';
+  revisarRotina.hidden = tipo !== 'rotina' || Boolean(registroNaMeta);
   resultadosIntervencao.hidden = resultadosIntervencao.disabled =
     tipo !== 'rotina' || tipoDaRotina() !== 'intervencao';
   form.elements.justificativa_correcao.required = Boolean(revisaoAtiva && tipo === 'rotina');
@@ -53,6 +57,14 @@ function campos() {
     form.elements['p_' + nome].disabled = !visivel;
     form.elements['p_' + nome].required = visivel && !(tipo === 'rotina' && nome === 'texto');
   }
+  form.elements.p_tipo.disabled = Boolean(registroNaMeta);
+  if (registroNaMeta) {
+    form.elements.p_material.disabled = true;
+    form.elements.p_periodicidade.disabled = true;
+  }
+  el('campo-texto').querySelector('span').textContent = registroNaMeta
+    ? 'Observações, incluindo peças alteradas'
+    : 'Procedimento documentado, observação ou motivo';
   el('campo-data').querySelector('span').textContent = tipo === 'meta' ? 'Primeiro dia do mês da meta' : 'Data';
   form.elements.p_quantidade.min = tipo === 'meta' ? '0' : '1';
   form.querySelector('button').disabled = mapa.material && !form.elements.p_material.options.length;
@@ -194,7 +206,11 @@ function tabela(titulo, colunas, linhas) {
   const corpo = table.createTBody();
   for (const linha of linhas) {
     const tr = corpo.insertRow();
-    linha.forEach(celula => { tr.insertCell().textContent = celula ?? '—'; });
+    linha.forEach(valor => {
+      const celula = tr.insertCell();
+      if (valor instanceof Node) celula.append(valor);
+      else celula.textContent = valor ?? '—';
+    });
   }
   scroll.append(table);
   secao.append(scroll);
@@ -230,9 +246,13 @@ function mostrarAba() {
   const paineis = ['calendario', 'metas', 'bloqueios', 'execucoes', 'registro'];
   const hash = location.hash.slice(1);
   const atual = paineis.includes(hash) ? hash : 'calendario';
+  if (atual !== 'metas' && atual !== 'calendario' && registroNaMeta) fecharRegistroNaMeta();
   if (atual === 'metas') el('metas').prepend(areaPlano);
   else el('calendario').insertBefore(areaPlano, el('agenda-preventiva'));
+  if (registroNaMeta) areaPlano.before(painelRegistro);
+  else ancoraRegistro.after(painelRegistro);
   for (const id of paineis) el(id).hidden = !dadosAno || id !== atual;
+  if (registroNaMeta && dadosAno) painelRegistro.hidden = false;
   el('grade-preventiva').hidden = !dadosAno || atual !== 'calendario';
   el('abas-preventiva').hidden = !dadosAno;
   for (const link of el('abas-preventiva').querySelectorAll('a[href^="#"]')) {
@@ -246,6 +266,60 @@ function mostrarAba() {
   }
 }
 window.addEventListener('hashchange', mostrarAba);
+
+function fecharRegistroNaMeta() {
+  if (!registroNaMeta) return;
+  registroNaMeta = undefined;
+  idRegistro = undefined;
+  form.reset();
+  form.elements.p_data.removeAttribute('min');
+  form.elements.p_data.removeAttribute('max');
+  el('registro-na-meta').hidden = true;
+  el('resultado-preventiva').textContent = '';
+  campos();
+}
+
+el('fechar-registro-meta').addEventListener('click', () => {
+  const botao = registroNaMeta?.botao;
+  fecharRegistroNaMeta();
+  mostrarAba();
+  botao?.focus();
+});
+
+function atualizarContextoRegistro(componente, cota, saldo, botao) {
+  registroNaMeta.botao = botao;
+  el('contexto-registro-meta').textContent = componente.codigo + ' · ' + componente.nome + ' · ' +
+    (cota === null ? 'Sem cota definida neste mês' : 'Cota do mês: ' + cota + ' · Saldo: ' + saldo);
+}
+
+function abrirRegistroNaMeta(componente, cota, saldo, hoje, botao) {
+  if (registroNaMeta?.componente === componente.id) {
+    form.elements.p_quantidade.focus();
+    return;
+  }
+  fecharRegistroNaMeta();
+  const { p_tipo, p_material, p_periodicidade, p_data, p_quantidade } = form.elements;
+  idRegistro = undefined;
+  revisaoAtiva = undefined;
+  seletorRevisao.value = '';
+  revisarRotina.open = false;
+  form.reset();
+  p_tipo.value = 'rotina';
+  p_material.value = componente.id;
+  p_periodicidade.value = periodicidadePlano.value;
+  const periodo = ano.value + '-' + mes.value;
+  p_data.min = periodo + '-01';
+  const ultimoDia = new Date(Date.UTC(Number(ano.value), Number(mes.value), 0)).getUTCDate();
+  p_data.max = hoje.startsWith(periodo + '-') ? hoje : periodo + '-' + ultimoDia;
+  p_data.value = hoje.startsWith(periodo + '-') ? hoje : '';
+  registroNaMeta = { componente: componente.id };
+  atualizarContextoRegistro(componente, cota, saldo, botao);
+  el('registro-na-meta').hidden = false;
+  el('resultado-preventiva').textContent = '';
+  campos();
+  mostrarAba();
+  (p_data.value ? p_quantidade : p_data).focus();
+}
 
 function previsaoMensal(numeroMes) {
   if (!planoDinamico) return '';
@@ -377,13 +451,30 @@ function renderPlanoDinamico() {
   const estado = { nao_configurada: 'Não configurada', sem_demanda: 'Sem demanda', em_execucao: 'Em execução', concluida: 'Concluída' };
   const indice = Number(mes.value) - 1;
   if (mes.value) {
-    area.replaceChildren(tabela(titulo, ['Componente', 'Cota', 'Executado', 'Saldo', 'Excedente', 'Situação'],
+    const hoje = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Sao_Paulo' }).format(new Date());
+    const podeRegistrar = !emProjecao && ano.value + '-' + mes.value <= hoje.slice(0, 7);
+    const materiaisAtivos = new Set(Array.from(form.elements.p_material.options, opcao => opcao.value));
+    const colunas = ['Componente', 'Cota', 'Executado', 'Saldo', 'Excedente', 'Situação'];
+    if (podeRegistrar) colunas.push('Registro');
+    area.replaceChildren(tabela(titulo, colunas,
       planoDinamico.map(c => {
         const m = c.meses[indice];
         const saldo = m.cota === null ? null : Math.max(0, m.cota - m.executado);
         const excedente = m.cota === null ? null : Math.max(0, m.executado - m.cota);
-        return [nome(c), m.cota, m.executado, saldo, excedente,
+        const linha = [nome(c), m.cota, m.executado, saldo, excedente,
           emProjecao && c.meta !== null ? 'Projeção' : c.semArquivo ? 'Cotas não arquivadas' : m.encerrado ? 'Mês encerrado' : estado[c.estado]];
+        if (podeRegistrar) {
+          const botao = materiaisAtivos.has(c.id) ? document.createElement('button') : null;
+          if (botao) {
+            botao.type = 'button';
+            botao.textContent = 'Registrar';
+            botao.setAttribute('aria-label', 'Registrar manutenção de ' + nome(c));
+            botao.addEventListener('click', () => abrirRegistroNaMeta(c, m.cota, saldo, hoje, botao));
+            if (registroNaMeta?.componente === c.id) atualizarContextoRegistro(c, m.cota, saldo, botao);
+          }
+          linha.push(botao);
+        }
+        return linha;
       })));
     return;
   }
@@ -496,6 +587,10 @@ form.addEventListener('input', () => { idRegistro = undefined; });
 form.addEventListener('submit', async event => {
   event.preventDefault();
   const dados = new FormData(form);
+  const registroEnviado = registroNaMeta;
+  if (registroEnviado) {
+    for (const nome of ['p_tipo', 'p_material', 'p_periodicidade']) dados.set(nome, form.elements[nome].value);
+  }
   const botao = event.submitter;
   botao.disabled = true;
   const resultado = el('resultado-preventiva');
@@ -533,6 +628,15 @@ form.addEventListener('submit', async event => {
     });
     idRegistro = undefined;
     resultado.textContent = 'Registro de manutenção salvo.';
+    if (registroEnviado && registroNaMeta === registroEnviado) {
+      form.elements.p_quantidade.value = '';
+      form.elements.p_texto.value = '';
+      form.elements.p_recuperadas.value = '0';
+      form.elements.p_permanecem.value = '0';
+      form.elements.p_indicadas.value = '0';
+      form.elements.p_recuperacao_indisponivel.checked = false;
+      form.elements.p_justificativa_resultado.value = '';
+    }
     await carregar();
   } catch (error) {
     resultado.textContent = error.message;
@@ -541,6 +645,7 @@ form.addEventListener('submit', async event => {
   }
 });
 eq.addEventListener('change', () => {
+  fecharRegistroNaMeta();
   idRegistro = undefined;
   revisaoAtiva = undefined;
   seletorRevisao.value = '';
@@ -551,6 +656,7 @@ eq.addEventListener('change', () => {
 });
 ano.addEventListener('change', () => {
   if (!ano.value || !ano.checkValidity()) return;
+  fecharRegistroNaMeta();
   revisaoAtiva = undefined;
   seletorRevisao.value = '';
   revisarRotina.open = false;
@@ -559,8 +665,12 @@ ano.addEventListener('change', () => {
   history.replaceState(null, '', url);
   carregar();
 });
-mes.addEventListener('change', render);
+mes.addEventListener('change', () => {
+  fecharRegistroNaMeta();
+  render();
+});
 periodicidadePlano.addEventListener('change', () => {
+  fecharRegistroNaMeta();
   resultadoCobertura.textContent = '';
   carregarPlanoDinamico();
 });

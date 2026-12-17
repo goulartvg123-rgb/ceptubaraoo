@@ -1248,6 +1248,48 @@ test('rotina do plano envia o vínculo da versão técnica escolhida', async ({ 
   await expect(page.getByText('Registro de manutenção salvo.')).toBeVisible();
 });
 
+test('operador registra da linha da meta e acompanha o saldo sem mudar de aba', async ({ page }) => {
+  const material = { id: 'painel-hml', codigo: 'HML', nome: 'Painel' };
+  const navegadorHoje = new Date('2026-12-17T15:00:00Z');
+  const lancamentos: object[] = [];
+  await page.clock.setFixedTime(navegadorHoje);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.route(base + '/rest/v1/rpc/consultar_preventiva', route => route.fulfill({
+    json: { administracao: false, materiais: [material], agenda: [], bloqueios: [], execucoes: [], metas: [] },
+  }));
+  await page.route(base + '/rest/v1/rpc/consultar_calendario_plano_dinamico', route => route.fulfill({
+    json: { mesesEncerrados: 11, componentes: [{ ...material, meta: 25, mesInicio: 12 }], lancamentos },
+  }));
+  await page.route(base + '/rest/v1/rpc/procedimentos_plano_na_data', route => route.fulfill({
+    json: [{ id: 'procedimento-hml', documento: 'anexo', revisao: '2', referencia: 'p. 7' }],
+  }));
+  await page.route(base + '/rest/v1/rpc/registrar_rotina_com_procedimento', route => {
+    const dados = route.request().postDataJSON();
+    expect(dados).toMatchObject({ p_material: material.id, p_periodicidade: 'M', p_quantidade: 4,
+      p_data: '2026-12-17', p_procedimento: 'procedimento-hml', p_observacao: 'Uma peça alterada observada.' });
+    lancamentos.push({ id: dados.p_id, equipagem: equipagem.id, componente: material.id, periodicidade: 'M',
+      dataExecucao: dados.p_data, quantidade: dados.p_quantidade });
+    return route.fulfill({ json: dados.p_id });
+  });
+  await simularSessao(page, 'operador');
+  await page.goto('./preventiva.html?ano=2026#metas');
+  await page.getByLabel('Mês', { exact: true }).selectOption('12');
+  await page.getByRole('button', { name: 'Registrar manutenção de HML · Painel' }).click();
+  const painel = page.locator('#metas #registro');
+  await expect(painel.getByText('HML · Painel · Cota do mês: 25 · Saldo: 25')).toBeVisible();
+  await expect(painel.getByLabel('Componente')).toBeDisabled();
+  await expect(painel.getByRole('combobox', { name: 'Periodicidade', exact: true })).toHaveValue('M');
+  await painel.getByLabel('Quantidade', { exact: true }).fill('4');
+  await painel.getByLabel('Observações, incluindo peças alteradas').fill('Uma peça alterada observada.');
+  await painel.getByLabel('Procedimento utilizado').selectOption('procedimento-hml');
+  await painel.getByRole('button', { name: 'Registrar', exact: true }).click();
+  await expect(painel.getByText('Registro de manutenção salvo.')).toBeVisible();
+  await expect(painel.getByText('HML · Painel · Cota do mês: 25 · Saldo: 21')).toBeVisible();
+  await painel.getByRole('button', { name: 'Fechar registro da peça' }).click();
+  await expect(page.locator('#registro')).toBeHidden();
+  await expect(page).toHaveURL(/#metas$/);
+});
+
 test('correção de intervenção conserva a versão utilizada e revisa os resultados', async ({ page }) => {
   const material = { id: 'painel-hml', codigo: 'HML', nome: 'Painel' };
   await page.route(base + '/rest/v1/rpc/consultar_preventiva', route => route.fulfill({

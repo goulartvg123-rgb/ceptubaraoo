@@ -26,6 +26,10 @@
 <section id="grade-preventiva" hidden aria-label="Visão do calendário"></section>
 <section id="registro" hidden>
 <h2>Registrar manutenção</h2>
+<div id="registro-na-meta" hidden>
+<p id="contexto-registro-meta"></p>
+<button id="fechar-registro-meta" type="button">Fechar registro da peça</button>
+</div>
 <form id="form-preventiva">
 <label>Tipo de registro <select name="p_tipo" required></select></label>
 <details id="revisar-rotina" hidden>
@@ -41,7 +45,7 @@
 <option value="M">Mensal</option><option value="T">Trimestral</option><option value="S">Semestral</option><option value="A">Anual</option>
 </select></label>
 <label id="campo-quantidade">Quantidade <input name="p_quantidade" type="number" min="0" max="2147483647" step="1"></label>
-<label id="campo-texto">Procedimento documentado, observação ou motivo <textarea name="p_texto" rows="2" maxlength="1000"></textarea></label>
+<label id="campo-texto"><span>Procedimento documentado, observação ou motivo</span> <textarea name="p_texto" rows="2" maxlength="1000"></textarea></label>
 <label id="campo-procedimento-utilizado" hidden>Procedimento utilizado <select name="p_procedimento" disabled></select></label>
 <details id="procedimentos-preventiva" hidden>
 <summary>Procedimentos da equipagem</summary>
