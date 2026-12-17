@@ -1094,3 +1094,24 @@ test('descarga oficial envia as parcelas informadas por periodicidade', async ({
   await page.getByRole('button', { name: 'Registrar alteração' }).click();
   await expect(page.getByText('Alteração registrada.')).toBeVisible();
 });
+
+test('calendário separa o fechamento anual dos indicadores históricos recalculados', async ({ page }) => {
+  await page.route(base + '/rest/v1/rpc/consultar_preventiva', route => route.fulfill({
+    json: { administracao: false, materiais: [], agenda: [], bloqueios: [], execucoes: [], metas: [] },
+  }));
+  await page.route(base + '/rest/v1/rpc/consultar_calendario_plano_dinamico', route => route.fulfill({
+    json: {
+      mesesEncerrados: 12,
+      componentes: [{ id: 'painel', codigo: 'HML', nome: 'Painel', meta: 300,
+        cotasArquivadas: Array(12).fill(25), fechamento: { executado: 280, deficit: 20, excedente: 0 } }],
+      lancamentos: [{ id: 'rotina', componente: 'painel', equipagem: equipagem.id, periodicidade: 'M',
+        dataExecucao: '2026-12-01', quantidade: 290 }],
+    },
+  }));
+  await simularSessao(page, 'operador');
+  await page.goto('./preventiva.html?ano=2026');
+  const plano = page.locator('#plano-dinamico');
+  await expect(plano.getByRole('heading', { name: 'Histórico do fechamento anual' })).toBeVisible();
+  await expect(plano.getByRole('row', { name: /HML · Painel 300 280 20 0/ })).toBeVisible();
+  await expect(plano.getByRole('cell', { name: '290', exact: true })).toBeVisible();
+});

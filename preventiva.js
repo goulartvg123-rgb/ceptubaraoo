@@ -187,6 +187,11 @@ function renderPlanoDinamico() {
     ...Array.from(mes.options).slice(1).map(opcao => opcao.textContent)],
   planoDinamico.map(c => [nome(c), c.meta, c.executado, c.saldo, estado[c.estado],
     ...c.meses.map(m => (m.cota ?? '—') + ' / ' + m.executado)])));
+  const arquivados = planoDinamico.filter(c => c.fechamento);
+  if (arquivados.length) {
+    area.append(tabela('Histórico do fechamento anual', ['Componente', 'Meta', 'Executado no fechamento', 'Déficit', 'Excedente'],
+      arquivados.map(c => [nome(c), c.meta, c.fechamento.executado, c.fechamento.deficit, c.fechamento.excedente])));
+  }
   const legenda = document.createElement('p');
   legenda.textContent = 'Em cada mês, a primeira quantidade é a cota e a segunda é a execução.';
   area.prepend(legenda);
