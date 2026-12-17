@@ -1,7 +1,7 @@
 begin;
 do $$
 declare
-  eq uuid := gen_random_uuid();
+  eq uuid;
   outra uuid := gen_random_uuid();
   admin uuid := gen_random_uuid();
   operador uuid := gen_random_uuid();
@@ -12,17 +12,22 @@ declare
   v1 uuid := gen_random_uuid();
   v2 uuid := gen_random_uuid();
   itens jsonb;
+  procedimento_1 uuid;
+  procedimento_2 uuid;
+  lancamento uuid := gen_random_uuid();
+  dia date := (now() at time zone 'America/Sao_Paulo')::date;
 begin
-  insert into gestao.equipagens(id,codigo,nome)
-    values(eq,'hml-'||eq,'Equipagem fictícia'),(outra,'hml-'||outra,'Outra equipagem fictícia');
+  select id into strict eq from gestao.equipagens where codigo='bailey';
+  insert into gestao.equipagens(id,codigo,nome) values(outra,'hml-'||outra,'Outra equipagem fictícia');
   insert into auth.users(id,email,aud,role,is_anonymous)
     select id,'cep-hml-'||id||'@example.invalid','authenticated','authenticated',false
     from unnest(array[admin,operador]) id;
   insert into gestao.perfis(usuario_id) values(admin),(operador);
+  update gestao.permissoes set papel='operador' where equipagem_id=eq and papel='administrador';
   insert into gestao.permissoes(equipagem_id,usuario_id,papel)
     values(eq,admin,'administrador'),(eq,operador,'operador');
   insert into gestao.materiais(id,equipagem_id,codigo,nome)
-    values(componente,eq,'HML','Componente fictício'),(alheio,outra,'HML','Outro componente fictício');
+    values(componente,eq,'HML-'||componente,'Componente fictício'),(alheio,outra,'HML','Outro componente fictício');
   insert into gestao.acervo_operacional(id,equipagem_id,tipo,natureza,titulo,referencia,descricao,autor)
     values(pdf1,eq,'manual','oficial','HML PDF 1','HML','',admin),
       (pdf2,eq,'manual','oficial','HML PDF 2','HML','',admin);
@@ -49,6 +54,16 @@ begin
     jsonb_build_object('id',v1,'estado','em_revisao'));
   assert public.ativar_versao_procedimentos_plano(eq,v1)=v1;
   assert public.ativar_versao_procedimentos_plano(eq,v1)=v1;
+  procedimento_1 := (public.procedimentos_plano_na_data(eq,componente,'M',dia)->0->>'id')::uuid;
+  assert procedimento_1 is not null;
+  perform set_config('request.jwt.claims',jsonb_build_object('sub',operador)::text,true);
+  begin
+    perform public.registrar_rotina_plano_dinamico(eq,lancamento,componente,'M','inspecao',dia,1);
+    raise exception 'A rotina omitiu o procedimento aplicável';
+  exception when invalid_parameter_value then null; end;
+  assert public.registrar_rotina_com_procedimento(eq,lancamento,componente,'M','inspecao',dia,1,
+    procedimento_1,null,null,null)=lancamento;
+  perform set_config('request.jwt.claims',jsonb_build_object('sub',admin)::text,true);
   assert public.registrar_versao_procedimentos_plano(eq,v2,'HML','02',pdf2,itens)=v2;
   assert public.consultar_procedimentos_plano(eq,componente,'M')->0->>'revisao'='01';
   assert public.ativar_versao_procedimentos_plano(eq,v2)=v2;
@@ -57,6 +72,20 @@ begin
 
   perform set_config('request.jwt.claims',jsonb_build_object('sub',operador)::text,true);
   assert public.consultar_procedimentos_plano(eq,componente,'M')->0->>'revisao'='02';
+  procedimento_2 := (public.procedimentos_plano_na_data(eq,componente,'M',dia)->0->>'id')::uuid;
+  assert procedimento_2 is distinct from procedimento_1;
+  assert public.registrar_rotina_com_procedimento(eq,lancamento,componente,'M','inspecao',dia,1,
+    procedimento_1,null,null,null)=lancamento;
+  begin
+    perform public.registrar_rotina_com_procedimento(eq,lancamento,componente,'M','inspecao',dia,1,
+      procedimento_2,null,null,null);
+    raise exception 'O reenvio alterou a versão histórica';
+  exception when unique_violation then null; end;
+  begin
+    perform public.registrar_rotina_com_procedimento(eq,gen_random_uuid(),componente,'M','inspecao',dia,1,
+      procedimento_1,null,null,null);
+    raise exception 'Nova rotina vinculou revisão substituída';
+  exception when invalid_parameter_value then null; end;
   assert public.consultar_procedimentos_plano(eq,componente,'T')='[]'::jsonb;
   begin
     perform public.ativar_versao_procedimentos_plano(eq,v1);
@@ -68,6 +97,7 @@ begin
   exception when insufficient_privilege then null; end;
 
   reset role;
+  assert (select procedimento_id=procedimento_1 from gestao.procedimentos_usados_plano_dinamico where lancamento_id=lancamento);
   assert (select count(*) from gestao.anexos_acervo where registro_id in (pdf1,pdf2))=2;
   assert (select count(*) from gestao.ativacoes_documentais_plano_dinamico where versao_id in (v1,v2))=2;
 end;

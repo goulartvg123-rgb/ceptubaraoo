@@ -1141,3 +1141,78 @@ test('operador consulta procedimento ativo no lançamento de manutenção', asyn
   await expect(page.getByRole('link', { name: 'Documento de origem — p. 7' }))
     .toHaveAttribute('href', /registro=00000000-0000-4000-8000-000000000002$/);
 });
+
+test('administração valida lote, salva revisão e ativa após confirmação', async ({ page }) => {
+  let estado = '';
+  let erro = true;
+  const versao = { id: 'versao-hml', documento: 'HML', revisao: '1', acervo_id: 'pdf-hml' };
+  await page.route(base + '/rest/v1/rpc/listar_solicitacoes_administracao', route => route.fulfill({ json: [] }));
+  await page.route(base + '/rest/v1/rpc/consultar_acervo', route => route.fulfill({
+    json: [{ id: 'pdf-hml', titulo: 'PDF HML', tipo: 'manual', referencia: 'HML' }],
+  }));
+  await page.route(base + '/rest/v1/rpc/listar_versoes_procedimentos_plano', route =>
+    route.fulfill({ json: estado ? [{ ...versao, estado }] : [] }));
+  await page.route(base + '/rest/v1/rpc/validar_importacao_procedimentos_plano', route =>
+    route.fulfill({ json: erro ? [{ linha: 1, erros: ['Referência inválida'] }] : [] }));
+  await page.route(base + '/rest/v1/rpc/registrar_versao_procedimentos_plano', route => {
+    estado = 'em_revisao';
+    return route.fulfill({ json: versao.id });
+  });
+  await page.route(base + '/rest/v1/rpc/detalhar_versao_procedimentos_plano', route => route.fulfill({
+    json: [{ componente: 'Painel HML', periodicidade: 'M', referencia: 'p. 7', procedimento: 'Texto fictício' }],
+  }));
+  await page.route(base + '/rest/v1/rpc/ativar_versao_procedimentos_plano', route => {
+    estado = 'vigente';
+    return route.fulfill({ json: versao.id });
+  });
+  await simularSessao(page, 'administrador');
+  await page.goto('./administracao.html');
+  await page.getByText('Documentos e procedimentos de manutenção', { exact: true }).click();
+  await page.getByLabel('PDF oficial do acervo').selectOption('pdf-hml');
+  await page.getByLabel('Código do documento').fill('HML');
+  await page.getByLabel('Revisão do documento').fill('1');
+  await page.getByLabel('Arquivo JSON de procedimentos').setInputFiles({
+    name: 'hml.json', mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify([{ material_id: 'painel', periodicidade: 'M', referencia: 'p. 7', procedimento: 'Texto fictício' }])),
+  });
+  await page.getByRole('button', { name: 'Prévia da importação' }).click();
+  await expect(page.getByText('Linha 1 · Referência inválida')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Salvar versão em revisão' })).toBeDisabled();
+  erro = false;
+  await page.getByRole('button', { name: 'Prévia da importação' }).click();
+  await page.getByRole('button', { name: 'Salvar versão em revisão' }).click();
+  await expect(page.getByText('HML · 1 · Em revisão')).toBeVisible();
+  await page.getByText('Revisar procedimentos', { exact: true }).click();
+  await expect(page.getByText('Painel HML · M · p. 7 · Texto fictício')).toBeVisible();
+  page.once('dialog', dialog => dialog.accept());
+  await page.getByRole('button', { name: 'Ativar revisão' }).click();
+  await expect(page.getByText('HML · 1 · Vigente')).toBeVisible();
+});
+
+test('rotina do plano envia o vínculo da versão técnica escolhida', async ({ page }) => {
+  await page.route(base + '/rest/v1/rpc/consultar_preventiva', route => route.fulfill({
+    json: { administracao: false, materiais: [{ id: 'painel-hml', codigo: 'HML', nome: 'Painel' }],
+      agenda: [], bloqueios: [], execucoes: [], metas: [] },
+  }));
+  await page.route(base + '/rest/v1/rpc/consultar_calendario_plano_dinamico', route => route.fulfill({
+    json: { mesesEncerrados: 0, componentes: [], lancamentos: [] },
+  }));
+  await page.route(base + '/rest/v1/rpc/procedimentos_plano_na_data', route => {
+    expect(route.request().postDataJSON().p_data).toBe('2026-12-15');
+    return route.fulfill({ json: [{ id: 'procedimento-hml', documento: 'anexo', revisao: '2', referencia: 'p. 7' }] });
+  });
+  await page.route(base + '/rest/v1/rpc/registrar_rotina_com_procedimento', route => {
+    expect(route.request().postDataJSON()).toMatchObject({
+      p_material: 'painel-hml', p_quantidade: 4, p_procedimento: 'procedimento-hml', p_tipo: 'inspecao',
+    });
+    return route.fulfill({ json: 'registro-hml' });
+  });
+  await simularSessao(page, 'operador');
+  await page.goto('./preventiva.html#registro');
+  await page.getByLabel('Tipo de registro').selectOption('rotina');
+  await page.locator('input[name=p_data]').fill('2026-12-15');
+  await page.locator('input[name=p_quantidade]').fill('4');
+  await page.getByLabel('Procedimento utilizado').selectOption('procedimento-hml');
+  await page.getByRole('button', { name: 'Registrar', exact: true }).click();
+  await expect(page.getByText('Registro de manutenção salvo.')).toBeVisible();
+});

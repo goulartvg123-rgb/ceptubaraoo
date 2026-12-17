@@ -9,6 +9,23 @@
 <a href="./index.html">Página principal</a>
 <h1>Administração</h1>
 <p id="status" role="status">Validando sua autorização…</p>
+<details id="painel-procedimentos-plano" hidden>
+<summary>Documentos e procedimentos de manutenção</summary>
+<form id="form-versao-plano">
+<label>Equipagem dos procedimentos <select name="equipagem" required></select></label>
+<label>PDF oficial do acervo <select name="acervo" required></select></label>
+<label>Código do documento <input name="documento" maxlength="100" required></label>
+<label>Revisão do documento <input name="revisao" maxlength="80" required></label>
+<label>Arquivo JSON de procedimentos <input name="lote" type="file" accept=".json,application/json" required></label>
+<p>O arquivo deve conter uma lista com material_id, periodicidade (M, T, S ou A), referencia e procedimento. O campo criterios é opcional.</p>
+<button type="submit">Prévia da importação</button>
+<button id="registrar-versao-plano" type="button" disabled>Salvar versão em revisão</button>
+</form>
+<p id="status-versao-plano" role="status"></p>
+<div id="previa-versao-plano"></div>
+<h3>Versões documentais</h3>
+<ul id="versoes-do-plano"></ul>
+</details>
 <section id="geral" hidden>
 <details>
 <summary>Validação privada do piloto Bailey</summary>

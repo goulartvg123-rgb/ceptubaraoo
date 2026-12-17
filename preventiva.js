@@ -21,41 +21,59 @@ ano.value = /^\d{4}$/.test(anoDoLink) && Number(anoDoLink) >= 1900 && Number(ano
   ? anoDoLink : new Intl.DateTimeFormat('pt-BR', { year: 'numeric', timeZone: 'America/Sao_Paulo' }).format(new Date());
 const periodicidades = { M: 'Mensal', T: 'Trimestral', S: 'Semestral', A: 'Anual' };
 const rotulos = { meta: 'Meta de componente', agenda: 'Programação', bloqueio: 'Bloqueio de datas',
-  execucao: 'Execução preventiva', ocorrencia: 'Abertura de ocorrência' };
+  execucao: 'Execução preventiva', ocorrencia: 'Abertura de ocorrência', rotina: 'Rotina do Plano Dinâmico' };
 
 function campos() {
   const tipo = form.elements.p_tipo.value;
   const mapa = {
     material: tipo !== 'bloqueio', data: tipo !== 'ocorrencia', fim: tipo === 'bloqueio',
-    periodicidade: ['agenda', 'execucao'].includes(tipo), quantidade: ['meta', 'execucao', 'ocorrencia'].includes(tipo),
+    periodicidade: ['agenda', 'execucao', 'rotina'].includes(tipo), quantidade: ['meta', 'execucao', 'ocorrencia', 'rotina'].includes(tipo),
     texto: tipo !== 'meta',
   };
   for (const [nome, visivel] of Object.entries(mapa)) {
     el('campo-' + nome).hidden = !visivel;
     form.elements['p_' + nome].disabled = !visivel;
-    form.elements['p_' + nome].required = visivel;
+    form.elements['p_' + nome].required = visivel && !(tipo === 'rotina' && nome === 'texto');
   }
   el('campo-data').querySelector('span').textContent = tipo === 'meta' ? 'Primeiro dia do mês da meta' : 'Data';
   form.elements.p_quantidade.min = tipo === 'meta' ? '0' : '1';
   form.querySelector('button').disabled = mapa.material && !form.elements.p_material.options.length;
   procedimentos.hidden = !mapa.periodicidade || !form.elements.p_material.value;
+  el('campo-procedimento-utilizado').hidden = tipo !== 'rotina';
+  form.elements.p_procedimento.disabled = tipo !== 'rotina';
   consultarProcedimentos();
-
 }
 
 async function consultarProcedimentos() {
   const consulta = ++consultaProcedimentos;
   const corpo = el('procedimentos-contexto');
   corpo.replaceChildren();
-  if (!procedimentos.open || procedimentos.hidden) return;
+  const rotina = form.elements.p_tipo.value === 'rotina';
+  const escolha = form.elements.p_procedimento;
+  const selecionado = escolha.value;
+  escolha.replaceChildren(new Option('Selecione o procedimento', ''));
+  escolha.required = rotina;
+  if (procedimentos.hidden || (!rotina && !procedimentos.open)) return;
+  const parametros = { p_equipagem: eq.value, p_material: form.elements.p_material.value,
+    p_periodicidade: form.elements.p_periodicidade.value };
+  if (rotina) {
+    parametros.p_data = form.elements.p_data.value;
+    if (!parametros.p_data) {
+      escolha.options[0].textContent = 'Informe a data de execução';
+      return;
+    }
+  }
   corpo.textContent = 'Consultando procedimentos…';
   try {
-    const itens = await CEP.rpc('consultar_procedimentos_plano', {
-      p_equipagem: eq.value, p_material: form.elements.p_material.value,
-      p_periodicidade: form.elements.p_periodicidade.value,
-    });
+    const itens = await CEP.rpc(rotina ? 'procedimentos_plano_na_data' : 'consultar_procedimentos_plano', parametros);
     if (consulta !== consultaProcedimentos) return;
     corpo.replaceChildren();
+    if (rotina) {
+      escolha.required = itens.length > 0;
+      escolha.replaceChildren(new Option(itens.length ? 'Selecione o procedimento' : 'Sem procedimento aplicável', ''),
+        ...itens.map(i => new Option(i.documento + ' · Revisão ' + i.revisao + ' · ' + i.referencia, i.id)));
+      if (itens.some(i => i.id === selecionado)) escolha.value = selecionado;
+    }
     if (!itens.length) corpo.textContent = 'Nenhum procedimento ativo para este componente e periodicidade.';
     for (const item of itens) {
       const bloco = document.createElement('article');
@@ -86,6 +104,7 @@ async function consultarProcedimentos() {
 procedimentos.addEventListener('toggle', consultarProcedimentos);
 form.elements.p_material.addEventListener('change', consultarProcedimentos);
 form.elements.p_periodicidade.addEventListener('change', consultarProcedimentos);
+form.elements.p_data.addEventListener('change', consultarProcedimentos);
 
 function tabela(titulo, colunas, linhas) {
   const secao = document.createElement('section');
@@ -301,7 +320,7 @@ async function carregar() {
   statusPreventiva.textContent = 'Consultando a programação…';
   try {
     dadosAno = await CEP.rpc('consultar_preventiva', { p_equipagem: eq.value, p_ano: Number(ano.value) });
-    const tipos = dadosAno.administracao ? Object.keys(rotulos) : ['execucao', 'ocorrencia'];
+    const tipos = dadosAno.administracao ? Object.keys(rotulos) : ['execucao', 'ocorrencia', 'rotina'];
     const anterior = form.elements.p_tipo.value;
     form.elements.p_tipo.replaceChildren(...tipos.map(tipo => new Option(rotulos[tipo], tipo)));
     if (tipos.includes(anterior)) form.elements.p_tipo.value = anterior;
@@ -330,7 +349,15 @@ form.addEventListener('submit', async event => {
   const resultado = el('resultado-preventiva');
   try {
     idRegistro ??= crypto.randomUUID();
-    await CEP.rpc('registrar_preventiva', {
+    if (dados.get('p_tipo') === 'rotina') {
+      await CEP.rpc('registrar_rotina_com_procedimento', {
+        p_equipagem: eq.value, p_id: idRegistro, p_material: dados.get('p_material'),
+        p_periodicidade: dados.get('p_periodicidade'), p_tipo: dados.get('p_periodicidade') === 'M' ? 'inspecao' : 'intervencao',
+        p_data: dados.get('p_data'), p_quantidade: Number(dados.get('p_quantidade')),
+        p_procedimento: dados.get('p_procedimento') || null, p_observacao: dados.get('p_texto') || null,
+        p_anterior: null, p_justificativa: null,
+      });
+    } else await CEP.rpc('registrar_preventiva', {
       p_equipagem: eq.value, p_id: idRegistro, p_tipo: dados.get('p_tipo'),
       p_material: dados.get('p_material') || null, p_data: dados.get('p_data') || null, p_fim: dados.get('p_fim') || null,
       p_periodicidade: dados.get('p_periodicidade'), p_quantidade: dados.has('p_quantidade') ? Number(dados.get('p_quantidade')) : null,

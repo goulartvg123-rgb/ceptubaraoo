@@ -90,6 +90,7 @@ async function iniciar() {
     return;
   }
   statusAdmin.textContent = 'Acesso administrativo confirmado.';
+  configurarProcedimentosPlano(equipagens);
   const paineis = [carregarSolicitacoes(equipagens)];
   if (geral) paineis.push(carregarGeral(equipagens));
   const resultados = await Promise.allSettled(paineis);
@@ -287,4 +288,156 @@ function configurarInstrumentos() {
       }
     });
   }
+}
+
+function configurarProcedimentosPlano(equipagens) {
+  const permitidas = equipagens.filter(e => e.papel === 'administrador');
+  if (!permitidas.length) return;
+  const painel = el('painel-procedimentos-plano');
+  const form = el('form-versao-plano');
+  const { equipagem, acervo, documento, revisao, lote } = form.elements;
+  const status = el('status-versao-plano');
+  const previa = el('previa-versao-plano');
+  const lista = el('versoes-do-plano');
+  const salvar = el('registrar-versao-plano');
+  let validado;
+  let consulta = 0;
+  equipagem.replaceChildren(...permitidas.map(e => new Option(e.nome, e.id)));
+  painel.hidden = false;
+
+  function limparPrevia() {
+    validado = undefined;
+    salvar.disabled = true;
+    previa.replaceChildren();
+  }
+
+  function mostrarItens(destino, itens) {
+    const registros = document.createElement('ol');
+    for (const linha of itens) {
+      const registro = item([linha.componente || linha.material_id, linha.periodicidade, linha.referencia,
+        linha.procedimento, linha.criterios].filter(Boolean).join(' · '));
+      registros.append(registro);
+    }
+    destino.replaceChildren(registros);
+  }
+
+  async function carregar() {
+    const escopo = equipagem.value;
+    const requisicao = ++consulta;
+    lista.replaceChildren();
+    try {
+      const versoes = await CEP.rpc('listar_versoes_procedimentos_plano', { p_equipagem: escopo });
+      if (requisicao !== consulta) return;
+      if (!versoes.length) lista.append(item('Nenhuma versão registrada nesta equipagem.'));
+      for (const versao of versoes) {
+        const estados = { em_revisao: 'Em revisão', vigente: 'Vigente', substituida: 'Substituída' };
+        const linha = item(versao.documento + ' · ' + versao.revisao + ' · ' + estados[versao.estado]);
+        const detalhes = document.createElement('details');
+        const resumo = document.createElement('summary');
+        resumo.textContent = 'Revisar procedimentos';
+        const corpo = document.createElement('div');
+        detalhes.append(resumo, corpo);
+        detalhes.addEventListener('toggle', async () => {
+          if (!detalhes.open) return;
+          corpo.textContent = 'Consultando procedimentos…';
+          try {
+            mostrarItens(corpo, await CEP.rpc('detalhar_versao_procedimentos_plano', { p_equipagem: escopo, p_id: versao.id }));
+            if (versao.estado !== 'em_revisao') return;
+            const ativar = document.createElement('button');
+            ativar.type = 'button';
+            ativar.textContent = 'Ativar revisão';
+            ativar.addEventListener('click', async () => {
+              if (!confirm('Confirmar ativação desta revisão para a equipagem?')) return;
+              ativar.disabled = true;
+              try {
+                await CEP.rpc('ativar_versao_procedimentos_plano', { p_equipagem: escopo, p_id: versao.id });
+                if (escopo === equipagem.value) {
+                  status.textContent = 'Revisão ativada.';
+                  await carregar();
+                }
+              } catch (erro) {
+                status.textContent = erro.message;
+                ativar.disabled = false;
+              }
+            });
+            corpo.append(ativar);
+          } catch (erro) {
+            corpo.textContent = erro.message;
+          }
+        });
+        linha.append(detalhes);
+        lista.append(linha);
+      }
+    } catch (erro) {
+      if (requisicao === consulta) status.textContent = erro.message;
+    }
+  }
+
+  async function trocarEquipagem() {
+    limparPrevia();
+    const escopo = equipagem.value;
+    acervo.replaceChildren(new Option('Selecione', ''));
+    status.textContent = '';
+    try {
+      const registros = await CEP.rpc('consultar_acervo', { p_equipagem: escopo, p_registro: null });
+      if (escopo !== equipagem.value) return;
+      acervo.append(...registros.filter(r => ['manual','documento','procedimento'].includes(r.tipo))
+        .map(r => new Option(r.titulo + ' · ' + r.referencia, r.id)));
+    } catch (erro) {
+      if (escopo === equipagem.value) status.textContent = erro.message;
+    }
+    if (escopo === equipagem.value) await carregar();
+  }
+
+  painel.addEventListener('toggle', () => { if (painel.open && !acervo.options.length) trocarEquipagem(); });
+  equipagem.addEventListener('change', trocarEquipagem);
+  form.addEventListener('input', limparPrevia);
+  form.addEventListener('submit', async evento => {
+    evento.preventDefault();
+    limparPrevia();
+    const escopo = equipagem.value;
+    const arquivo = lote.files[0];
+    const cabecalho = [documento.value, revisao.value, acervo.value];
+    const botao = evento.submitter;
+    botao.disabled = true;
+    try {
+      if (!arquivo || arquivo.size > 2097152) throw new Error('Selecione um JSON de até 2 MiB.');
+      const itens = JSON.parse(await arquivo.text());
+      const erros = await CEP.rpc('validar_importacao_procedimentos_plano', { p_equipagem: escopo, p_itens: itens });
+      if (escopo !== equipagem.value || arquivo !== lote.files[0] ||
+          cabecalho.join('\n') !== [documento.value, revisao.value, acervo.value].join('\n')) return;
+      if (erros.length) {
+        const linhas = document.createElement('ul');
+        linhas.append(...erros.map(r => item('Linha ' + r.linha + ' · ' + r.erros.join(' · '))));
+        previa.replaceChildren(linhas);
+        status.textContent = 'Corrija o arquivo antes de salvar.';
+        return;
+      }
+      mostrarItens(previa, itens);
+      validado = { p_id: crypto.randomUUID(), p_documento: cabecalho[0], p_revisao: cabecalho[1],
+        p_acervo: cabecalho[2], p_equipagem: escopo, p_itens: itens };
+      salvar.disabled = false;
+      status.textContent = 'Prévia validada. Confira as linhas antes de salvar em revisão.';
+    } catch (erro) {
+      status.textContent = erro.message;
+    } finally {
+      botao.disabled = false;
+    }
+  });
+
+  salvar.addEventListener('click', async () => {
+    if (!validado) return;
+    const dados = validado;
+    salvar.disabled = true;
+    try {
+      await CEP.rpc('registrar_versao_procedimentos_plano', dados);
+      if (validado !== dados) return;
+      limparPrevia();
+      status.textContent = 'Versão salva em revisão. A ativação exige confirmação.';
+      await carregar();
+    } catch (erro) {
+      status.textContent = erro.message;
+      if (validado === dados) salvar.disabled = false;
+    }
+  });
 }
