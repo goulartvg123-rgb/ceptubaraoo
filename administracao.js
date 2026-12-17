@@ -300,12 +300,15 @@ function configurarProcedimentosPlano(equipagens) {
   const previa = el('previa-versao-plano');
   const lista = el('versoes-do-plano');
   const salvar = el('registrar-versao-plano');
+  const carregarBailey = el('carregar-lote-bailey');
   let validado;
   let consulta = 0;
+  let revisaoPrevia = 0;
   equipagem.replaceChildren(...permitidas.map(e => new Option(e.nome, e.id)));
   painel.hidden = false;
 
   function limparPrevia() {
+    revisaoPrevia++;
     validado = undefined;
     salvar.disabled = true;
     previa.replaceChildren();
@@ -376,6 +379,7 @@ function configurarProcedimentosPlano(equipagens) {
   async function trocarEquipagem() {
     limparPrevia();
     const escopo = equipagem.value;
+    carregarBailey.hidden = !permitidas.some(e => e.id === escopo && e.codigo === 'bailey');
     acervo.replaceChildren(new Option('Selecione', ''));
     status.textContent = '';
     try {
@@ -394,18 +398,31 @@ function configurarProcedimentosPlano(equipagens) {
   form.addEventListener('input', limparPrevia);
   form.addEventListener('submit', async evento => {
     evento.preventDefault();
-    limparPrevia();
-    const escopo = equipagem.value;
     const arquivo = lote.files[0];
-    const cabecalho = [documento.value, revisao.value, acervo.value];
-    const botao = evento.submitter;
-    botao.disabled = true;
-    try {
+    await validarPrevia(evento.submitter, async () => {
       if (!arquivo || arquivo.size > 2097152) throw new Error('Selecione um JSON de até 2 MiB.');
-      const itens = JSON.parse(await arquivo.text());
+      return JSON.parse(await arquivo.text());
+    });
+  });
+
+  carregarBailey.addEventListener('click', async () => {
+    if (!documento.value.trim()) documento.value = 'BAILEY-ANEXO-A';
+    if (!revisao.value.trim() || /^[-–—]$/.test(revisao.value.trim())) revisao.value = 'Original';
+    if (!form.reportValidity()) return;
+    await validarPrevia(carregarBailey, escopo => CEP.rpc('carregar_lote_procedimentos_bailey', { p_equipagem: escopo }));
+  });
+
+  async function validarPrevia(botao, obterItens) {
+    limparPrevia();
+    const requisicao = revisaoPrevia;
+    const escopo = equipagem.value;
+    const cabecalho = [documento.value, revisao.value, acervo.value];
+    botao.disabled = true;
+    status.textContent = 'Validando procedimentos…';
+    try {
+      const itens = await obterItens(escopo);
       const erros = await CEP.rpc('validar_importacao_procedimentos_plano', { p_equipagem: escopo, p_itens: itens });
-      if (escopo !== equipagem.value || arquivo !== lote.files[0] ||
-          cabecalho.join('\n') !== [documento.value, revisao.value, acervo.value].join('\n')) return;
+      if (requisicao !== revisaoPrevia) return;
       if (erros.length) {
         const linhas = document.createElement('ul');
         linhas.append(...erros.map(r => item('Linha ' + r.linha + ' · ' + r.erros.join(' · '))));
@@ -417,13 +434,13 @@ function configurarProcedimentosPlano(equipagens) {
       validado = { p_id: crypto.randomUUID(), p_documento: cabecalho[0], p_revisao: cabecalho[1],
         p_acervo: cabecalho[2], p_equipagem: escopo, p_itens: itens };
       salvar.disabled = false;
-      status.textContent = 'Prévia validada. Confira as linhas antes de salvar em revisão.';
+      status.textContent = 'Prévia validada. Confira os ' + itens.length + ' vínculos antes de salvar em revisão.';
     } catch (erro) {
-      status.textContent = erro.message;
+      if (requisicao === revisaoPrevia) status.textContent = erro.message;
     } finally {
       botao.disabled = false;
     }
-  });
+  }
 
   salvar.addEventListener('click', async () => {
     if (!validado) return;
