@@ -4,6 +4,7 @@ const ano = el('ano');
 const mes = el('mes');
 const periodicidadePlano = el('periodicidade-plano');
 const inicializarCobertura = el('inicializar-cobertura');
+const arquivarExercicio = el('arquivar-exercicio');
 const resultadoCobertura = el('resultado-cobertura');
 const areaPlano = el('plano-dinamico');
 let planoDinamico;
@@ -381,7 +382,7 @@ function gradeCalendario(agenda, execucoes, bloqueios, metas) {
   const year = Number(ano.value);
   const texto = criar('h2','','Calendário de manutenção');
   grade.replaceChildren(texto);
-  if (emProjecao) grade.append(criar('p','sub','Prévia pela carga oficial atual. As cotas oficiais serão calculadas na abertura do exercício.'));
+  if (emProjecao) grade.append(criar('p','sub','Prévia pela carga oficial atual. O administrador da equipagem confirma o arquivamento do exercício anterior para abrir as cotas oficiais.'));
   else if (periodicidadePlano.value === 'M' && planoDinamico?.some(c => c.meta !== null && c.mesInicio > 1)) {
     grade.append(criar('p','sub','Para componentes cuja carga foi cadastrada durante o ano, a distribuição começa no mês do cadastro. Os meses encerrados mantêm suas cotas históricas.'));
   }
@@ -498,6 +499,7 @@ async function carregarPlanoDinamico() {
   registrosPlano = [];
   mensagemPlano = 'Consultando o Plano Dinâmico…';
   inicializarCobertura.hidden = true;
+  arquivarExercicio.hidden = true;
   renderPlanoDinamico();
   const equipagem = eq.value;
   const exercicio = Number(ano.value);
@@ -527,6 +529,8 @@ async function carregarPlanoDinamico() {
     emProjecao = dadosCalendario !== dados;
     registrosPlano = dados.lancamentos;
     inicializarCobertura.hidden = !dados.podeInicializar || !planoDinamico.some(c => c.meta === null);
+    arquivarExercicio.hidden = !dadosAno?.administracao || dados.mesesEncerrados !== 12 ||
+      !planoDinamico.some(c => c.meta !== null && !c.fechamento);
   } catch (erro) {
     if (!atual()) return;
     mensagemPlano = erro.status === 404 ? 'Plano Dinâmico indisponível neste ambiente.' : erro.message;
@@ -552,11 +556,32 @@ inicializarCobertura.addEventListener('click', async () => {
   }
 });
 
+arquivarExercicio.addEventListener('click', async () => {
+  const equipagem = eq.value;
+  const exercicio = Number(ano.value);
+  if (!window.confirm('Arquivar o exercício ' + exercicio + ' desta equipagem e abrir a cobertura de ' +
+      (exercicio + 1) + ' pela carga oficial? As execuções e os saldos do ano encerrado ficam no histórico.')) return;
+  arquivarExercicio.disabled = true;
+  try {
+    const resultado = await CEP.rpc('arquivar_exercicio_plano_dinamico', { p_equipagem: equipagem, p_exercicio: exercicio });
+    if (eq.value !== equipagem || Number(ano.value) !== exercicio) return;
+    resultadoCobertura.textContent = resultado.metasArquivadas
+      ? 'Metas arquivadas: ' + resultado.metasArquivadas + '. Novas metas mensais: ' + resultado.metasIniciadas + '.'
+      : 'Nenhuma meta pendente de arquivamento neste exercício.';
+    await carregarPlanoDinamico();
+  } catch (erro) {
+    if (eq.value === equipagem && Number(ano.value) === exercicio) resultadoCobertura.textContent = erro.message;
+  } finally {
+    arquivarExercicio.disabled = false;
+  }
+});
+
 async function carregar() {
   if (!ano.checkValidity() || !ano.value) return;
   eq.disabled = ano.disabled = true;
   resultadoCobertura.textContent = '';
   inicializarCobertura.hidden = true;
+  arquivarExercicio.hidden = true;
   planoDinamico = null;
   registrosPlano = [];
   mensagemPlano = undefined;

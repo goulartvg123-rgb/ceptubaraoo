@@ -1096,6 +1096,35 @@ test('administrador inicializa a meta mensal pela carga e o calendário recarreg
   await expect(gerar).toBeHidden();
 });
 
+test('administrador confirma a virada do exercício encerrado no calendário', async ({ page }) => {
+  let arquivado = false;
+  await page.clock.setFixedTime(new Date('2027-01-02T15:00:00Z'));
+  await page.route(base + '/rest/v1/rpc/consultar_preventiva', r => r.fulfill({
+    json: { administracao: true, materiais: [], agenda: [], bloqueios: [], execucoes: [], metas: [] },
+  }));
+  await page.route(base + '/rest/v1/rpc/consultar_calendario_plano_dinamico', r => r.fulfill({
+    json: { mesesEncerrados: 12, podeInicializar: false, lancamentos: [], componentes: [{
+      id: 'hml', codigo: 'HML', nome: 'Painel', meta: 25, mesInicio: 12,
+      ...(arquivado ? { cotasArquivadas: [...Array(11).fill(0), 25],
+        fechamento: { executado: 0, deficit: 25, excedente: 0 } } : {}),
+    }] },
+  }));
+  await page.route(base + '/rest/v1/rpc/arquivar_exercicio_plano_dinamico', r => {
+    expect(r.request().postDataJSON()).toEqual({ p_equipagem: equipagem.id, p_exercicio: 2026 });
+    arquivado = true;
+    return r.fulfill({ json: { metasArquivadas: 1, metasIniciadas: 1 } });
+  });
+  await simularSessao(page, 'administrador');
+  await page.goto('./preventiva.html?ano=2026');
+  const arquivar = page.getByRole('button', { name: 'Arquivar exercício encerrado' });
+  await expect(arquivar).toBeVisible();
+  page.once('dialog', d => d.accept());
+  await arquivar.click();
+  await expect(page.getByText('Metas arquivadas: 1. Novas metas mensais: 1.')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Histórico do fechamento anual' })).toBeVisible();
+  await expect(arquivar).toBeHidden();
+});
+
 test('descarga oficial envia as parcelas informadas por periodicidade', async ({ page }) => {
   const material = { id: 'peca-hml', codigo: 'HML', nome: 'Peça HML', carga: 300, fisico: 250, apto: 250 };
   await page.route(base + '/rest/v1/rpc/consultar_material_carga', route =>
