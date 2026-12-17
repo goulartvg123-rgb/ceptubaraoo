@@ -56,6 +56,13 @@ body.cep-operacional{background:var(--canvas);color:var(--ink);line-height:1.5}
 .cep-operacional .calendario-anual{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,9rem),1fr));gap:.35rem}
 .cep-operacional .calendario-anual button{display:grid;text-transform:capitalize}
 .cep-operacional .calendario-anual small{text-transform:none;font-weight:500}
+.cep-operacional .grafico-manutencao{margin-top:1rem}
+.cep-operacional .grafico-manutencao ul{padding:0;list-style:none;display:grid;gap:.6rem}
+.cep-operacional .grafico-manutencao li{display:grid;grid-template-columns:minmax(7rem,1fr) minmax(8rem,2fr) minmax(10rem,1fr);gap:.6rem;align-items:center}
+.cep-operacional .grafico-manutencao-barras{display:grid;gap:.2rem}
+.cep-operacional .grafico-manutencao progress{width:100%;height:.5rem;accent-color:#657d46}
+.cep-operacional .grafico-manutencao progress.execucao{accent-color:#245c76}
+@media(max-width:600px){.cep-operacional .grafico-manutencao li{grid-template-columns:1fr;gap:.25rem}}
 .cep-operacional .calendar button.dia-realizado:not([aria-pressed=true]){background:#e0eee1;color:#1c512f}
 .cep-operacional .calendar button.dia-bloqueado:not([aria-pressed=true]){background:#f5e4df;color:#752e29}
 .cep-operacional #motor-bailey{display:block;max-width:940px;scroll-margin-top:.65rem}

@@ -1031,12 +1031,43 @@ test('calendário do Plano Dinâmico mostra execução vigente e alterna periodi
   const plano = page.locator('#plano-dinamico');
   await expect(plano.getByRole('heading', { name: 'Plano Dinâmico · Mensal' })).toBeVisible();
   await expect(plano.getByRole('cell', { name: '25 / 15', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Metas e execução por mês' })).toBeVisible();
+  await expect(page.locator('.grafico-manutencao').getByText('Cota 25 · Executado 15 · Saldo 10')).toBeVisible();
   await page.getByLabel('Mês', { exact: true }).selectOption('01');
   await expect(plano.getByRole('row', { name: /HML · Painel 25 15 10 0 Mês encerrado/ })).toBeVisible();
   await expect(page.getByRole('button', { name: /Dia 8.*1 rotinas do plano/ })).toBeVisible();
+  await page.getByRole('link', { name: 'Execuções', exact: true }).click();
+  await expect(page.locator('#execucoes').getByRole('row', { name: /08\/01\/2027 HML · Painel 15/ })).toBeVisible();
+  await page.getByRole('link', { name: 'Metas', exact: true }).click();
+  await expect(page.locator('#metas').getByRole('heading', { name: 'Plano Dinâmico · Mensal' })).toBeVisible();
   await page.getByLabel('Periodicidade do plano').selectOption('T');
   await expect(plano.getByRole('heading', { name: 'Plano Dinâmico · Trimestral' })).toBeVisible();
   await expect(plano.getByText('15', { exact: true })).toHaveCount(0);
+});
+
+test('consulta do próximo exercício projeta as cotas mensais sem inicializar metas', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const exercicio = Number(new Intl.DateTimeFormat('pt-BR', { year: 'numeric', timeZone: 'America/Sao_Paulo' }).format(new Date())) + 1;
+  await page.route(base + '/rest/v1/rpc/consultar_preventiva', r => r.fulfill({
+    json: { administracao: true, materiais: [], agenda: [], bloqueios: [], execucoes: [], metas: [] },
+  }));
+  await page.route(base + '/rest/v1/rpc/consultar_calendario_plano_dinamico', r => r.fulfill({
+    json: { mesesEncerrados: 0, podeInicializar: false, lancamentos: [], componentes: [
+      { id: 'hml', codigo: 'HML', nome: 'Painel', meta: null, mesInicio: null },
+    ] },
+  }));
+  await page.route(base + '/rest/v1/rpc/consultar_material_carga', r => r.fulfill({
+    json: { materiais: [{ id: 'hml', carga: 177 }] },
+  }));
+  await page.route(base + '/rest/v1/rpc/inicializar_cobertura_plano_dinamico', () => {
+    throw new Error('A projeção tentou gravar metas');
+  });
+  await simularSessao(page, 'administrador');
+  await page.goto('./preventiva.html?ano=' + exercicio);
+  await expect(page.getByRole('heading', { name: 'Prévia do Plano Dinâmico · Mensal' })).toBeVisible();
+  await expect(page.locator('#plano-dinamico').getByRole('cell', { name: '15 / 0', exact: true })).toHaveCount(9);
+  await expect(page.locator('#plano-dinamico').getByRole('cell', { name: '14 / 0', exact: true })).toHaveCount(3);
+  await expect(page.getByRole('button', { name: 'Gerar metas iniciais pela carga oficial' })).toBeHidden();
 });
 
 test('administrador inicializa a meta mensal pela carga e o calendário recarrega', async ({ page }) => {

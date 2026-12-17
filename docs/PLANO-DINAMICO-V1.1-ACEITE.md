@@ -63,6 +63,18 @@ Em Manutenção, **Rotina do Plano Dinâmico** consulta os procedimentos aplicá
 
 Passaram os testes SQL em PGlite para a persistência do vínculo, reenvio após ativação, omissão indevida e tentativa de usar revisão substituída. Três testes Playwright com RPC simulada cobriram a consulta, a revisão administrativa e o lançamento com versão selecionada. Ainda faltam a execução no esquema completo, a importação dos anexos reais e o vínculo em fluxos de intervenção e correção ainda não expostos na interface.
 
+## Revisão da distribuição e da visualização das metas
+
+| Regra | Situação verificada |
+|---|---|
+| Cobertura pela carga oficial | Em 2026 a Bailey tem 59 metas mensais, todas com início registrado em dezembro. O material foi cadastrado no sistema nesse mês. A distribuição usa os meses elegíveis do exercício, de modo que dezembro concentrou a cota. |
+| Divisão inteira e recálculo | O motor usa divisão inteira, aplica as regras de excedente e déficit ao fechar cada mês e conserva cotas já encerradas. Incorporações e descargas documentadas ajustam metas vigentes. |
+| Planejamento antecipado | O calendário mensal do exercício seguinte mostra uma projeção de janeiro a dezembro pela carga oficial atual, quando o exercício ainda não tem metas ou execuções. A consulta não grava metas e o total oficial é apurado na abertura. |
+| Visualização | Gráfico horizontal com cota, execução e saldo por mês, e detalhamento por componente ao selecionar o mês. As abas Metas e Execuções incluem informações do Plano Dinâmico, além dos registros da agenda preventiva. |
+| Virada anual | O procedimento de fechamento e abertura já existia. A migração de agendamento habilita a rotina diária no Supabase de desenvolvimento. A virada usa a carga oficial e não transfere a execução nem o saldo do exercício anterior. |
+| Procedimentos e lançamentos | O Anexo A da Bailey está vigente com 61 vínculos. O banco guarda a versão usada e o histórico de correções. Até a data da revisão, a Bailey tinha zero lançamentos do Plano Dinâmico no ambiente experimental. |
+| Integrações pendentes | Demanda física e metas específicas por periodicidade, retorno de missão, validação transacional de limites físicos históricos, decisão administrativa de inservibilidade, reprocessamento de saldo e relatórios gerenciais completos ainda exigem integração. |
+
 ## Intervenções com resultado e revisão na interface
 
 O formulário **Rotina do Plano Dinâmico** registra resultados de intervenção na mesma transação que salva a rotina e seu vínculo documental. As quantidades recuperadas, mantidas em manutenção e indicadas para avaliação são independentes e sua soma não pode exceder a quantidade submetida. A indicação de possível inservibilidade e a recuperação de indisponível exigem foto e justificativa. O registro de resultado ainda não movimenta estoque, altera demanda ou abre uma decisão administrativa de inservibilidade. Essa integração física segue pendente.
