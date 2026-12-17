@@ -209,7 +209,7 @@ function render() {
   const bloqueiosVisiveis = bloqueios.filter(b => !mes.value || b.inicio.slice(0, 7) <= periodo && b.fim.slice(0, 7) >= periodo);
   gradeCalendario(agenda, execucoes, bloqueios, metas);
   renderPlanoDinamico();
-  el('agenda-preventiva').replaceChildren(tabela('Calendário', ['Data', 'Componente', 'Periodicidade', 'Procedimento'],
+  el('agenda-preventiva').replaceChildren(tabela('Atividades programadas por data', ['Data', 'Componente', 'Periodicidade', 'Procedimento'],
     selecionar(agenda, 'data').map(r => [data(r.data), componente(r), periodicidades[r.periodicidade], r.procedimento])));
   el('bloqueios').replaceChildren(tabela('Bloqueios', ['Início', 'Fim', 'Motivo'],
     bloqueiosVisiveis.map(r => [data(r.inicio), data(r.fim), r.motivo])));
@@ -239,6 +239,17 @@ function mostrarAba() {
 }
 window.addEventListener('hashchange', mostrarAba);
 
+function previsaoMensal(numeroMes) {
+  if (!planoDinamico) return '';
+  const cotas = planoDinamico.map(c => c.meses[numeroMes - 1].cota).filter(cota => cota !== null);
+  const periodicidade = periodicidades[periodicidadePlano.value];
+  if (!cotas.length) return 'Plano ' + periodicidade + ': sem cotas definidas';
+  const total = cotas.reduce((soma, cota) => soma + cota, 0);
+  const componentes = cotas.filter(cota => cota > 0).length;
+  return 'Plano ' + periodicidade + ': ' + total.toLocaleString('pt-BR') + ' un. previstas em ' +
+    componentes + (componentes === 1 ? ' componente' : ' componentes');
+}
+
 function gradeCalendario(agenda, execucoes, bloqueios, metas) {
   const { criar } = CEPVisual;
   const grade = el('grade-preventiva');
@@ -255,7 +266,9 @@ function gradeCalendario(agenda, execucoes, bloqueios, metas) {
       const rotinas = registrosPlano.filter(r => r.dataExecucao.startsWith(prefixo)).length;
       const b = criar('button','btn alt',opcao.textContent);
       b.type = 'button';
-      b.append(criar('small','',programadas+' previstas · '+feitas+' execuções'+(rotinas?' · '+rotinas+' rotinas do plano':'')+(pendentes?' · '+pendentes+' metas pendentes':'')));
+      const previsao = previsaoMensal(Number(opcao.value));
+      if (previsao) b.append(criar('small','',previsao));
+      b.append(criar('small','',programadas+' com data marcada · '+feitas+' execuções registradas'+(rotinas?' · '+rotinas+' rotinas do plano':'')+(pendentes?' · '+pendentes+' metas pendentes':'')));
       b.addEventListener('click',() => { mes.value=opcao.value; render(); });
       mesesAno.append(b);
     }
@@ -263,6 +276,10 @@ function gradeCalendario(agenda, execucoes, bloqueios, metas) {
     return;
   }
   const month = Number(mes.value);
+  const previsao = previsaoMensal(month);
+  if (previsao) {
+    grade.append(criar('p','',previsao), criar('p','sub','As cotas do plano são mensais. A grade diária mostra atividades com data marcada e execuções registradas.'));
+  }
   const dias = criar('div','calendar');
   const primeiro = new Date(Date.UTC(year,month-1,1)).getUTCDay();
   const total = new Date(Date.UTC(year,month,0)).getUTCDate();
@@ -276,7 +293,7 @@ function gradeCalendario(agenda, execucoes, bloqueios, metas) {
     const realizados = execucoes.filter(r=>r.data===iso);
     const rotinas = registrosPlano.filter(r => r.dataExecucao === iso).length;
     const impedimentos = bloqueios.filter(b=>b.inicio<=iso && b.fim>=iso);
-    const rotulosDia = [previstos.length+' previstas',realizados.length+' realizadas',impedimentos.length+' bloqueios'];
+    const rotulosDia = [previstos.length+' com data marcada',realizados.length+' realizadas',impedimentos.length+' bloqueios'];
     if (rotinas) rotulosDia.push(rotinas + ' rotinas do plano');
     const b = criar('button',impedimentos.length?'dia-bloqueado':realizados.length || rotinas?'dia-realizado':previstos.length?'event':'',String(dia));
     b.type='button';
