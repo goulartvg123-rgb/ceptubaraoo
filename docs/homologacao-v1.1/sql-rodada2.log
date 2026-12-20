@@ -1,0 +1,35 @@
+npm notice
+npm notice New major version of npm available! 11.19.1 -> 12.2.3
+npm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.3
+npm notice To update run: npm install -g npm@12.2.3
+npm notice
+seq 0
+tables 48
+constraints 255
+indexes 9
+fn0 20
+fn1 20
+fn2 20
+fn3 20
+fn4 20
+fn5 20
+fn6 20
+fn7 20
+fn8 20
+fn9 5
+views 6
+triggers 54
+rls 56
+acl 185
+REPRODUZIDO T41 na base: a rotina recusou a terceira equipagem.
+PASSOU migrations/20261220120000_permitir_plano_dinamico_em_equipagens_configuradas.sql
+PASSOU migrations/20261220120100_relatar_resultados_plano_dinamico.sql
+PASSOU tests/plano_dinamico_rotinas.sql
+PASSOU tests/plano_dinamico_calendario.sql
+PASSOU tests/plano_dinamico_cobertura.sql
+PASSOU tests/plano_dinamico_ajustes.sql
+PASSOU tests/plano_dinamico_virada.sql
+PASSOU tests/plano_dinamico_arquivamento_administrativo.sql
+PASSOU tests/plano_dinamico_documentos.sql
+PASSOU tests/plano_dinamico_equipagem_configurada.sql
+PASSOU tests/plano_dinamico_relatorio_resultados.sql
