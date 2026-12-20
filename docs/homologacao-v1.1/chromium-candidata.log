@@ -1,0 +1,26 @@
+[WebServer] (node:6550) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+Running 12 tests using 1 worker
+
+(node:6562) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓   1 [chromium] › tests/acesso.spec.ts:235:1 › administrador emite cautela e registra devolução parcial de item alterado (1.6s)
+  ✓   2 [chromium] › tests/acesso.spec.ts:367:1 › manutenção abre o ano do link e identifica calendário vazio (667ms)
+  ✓   3 [chromium] › tests/acesso.spec.ts:381:1 › calendário mensal destaca meta e saldo por componente (882ms)
+  ✓   4 [chromium] › tests/acesso.spec.ts:415:1 › administrador baixa o DIEx pela cautela (928ms)
+  ✓   5 [chromium] › tests/acesso.spec.ts:1033:1 › calendário do Plano Dinâmico mostra execução vigente e alterna periodicidade (1.1s)
+  ✓   6 [chromium] › tests/acesso.spec.ts:1114:1 › administrador inicializa a meta mensal pela carga e o calendário recarrega (709ms)
+  ✓   7 [chromium] › tests/acesso.spec.ts:1140:1 › administrador confirma a virada do exercício encerrado no calendário (775ms)
+  ✓   8 [chromium] › tests/acesso.spec.ts:1199:1 › calendário separa o fechamento anual dos indicadores históricos recalculados (697ms)
+  ✓   9 [chromium] › tests/acesso.spec.ts:1220:1 › operador consulta procedimento ativo no lançamento de manutenção (729ms)
+  ✓  10 [chromium] › tests/acesso.spec.ts:1246:1 › administração valida lote, salva revisão e ativa após confirmação (1.0s)
+  ✓  11 [chromium] › tests/acesso.spec.ts:1295:1 › administrador prepara uma versão manual com procedimento e referência (982ms)
+  ✓  12 [chromium] › tests/acesso.spec.ts:1338:1 › rotina do plano envia o vínculo da versão técnica escolhida (763ms)
+
+  12 passed (12.3s)
+npm notice
+npm notice New major version of npm available! 11.19.1 -> 12.2.3
+npm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.3
+npm notice To update run: npm install -g npm@12.2.3
+npm notice
