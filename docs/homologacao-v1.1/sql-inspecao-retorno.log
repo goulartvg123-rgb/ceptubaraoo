@@ -1,0 +1,16 @@
+17.12 (Debian 17.12-0+deb13u1)
+PASSOU supabase/migrations/20261220120000_permitir_plano_dinamico_em_equipagens_configuradas.sql
+PASSOU supabase/migrations/20261220120100_relatar_resultados_plano_dinamico.sql
+PASSOU supabase/migrations/20261220131000_separar_demanda_fisica_da_cautela.sql
+PASSOU supabase/migrations/20261220131100_validar_limite_historico_do_plano.sql
+PASSOU supabase/migrations/20261220140000_inspecionar_retorno_e_reativar_cobertura.sql
+PASSOU integração de demanda apta/cautela e carga histórica
+PASSOU plano_dinamico_rotinas.sql
+PASSOU plano_dinamico_calendario.sql
+PASSOU plano_dinamico_documentos.sql
+PASSOU plano_dinamico_equipagem_configurada.sql
+PASSOU plano_dinamico_relatorio_resultados.sql
+PASSOU duas sessões independentes: espera por lock, saldo final 20 livres/80 separados, cautela rejeitada e revertida.
+PASSOU arquivamento do exercício
+PASSOU regressão de acesso, devolução e manutenção corretiva
+PASSOU T04/T05: devolução, inspeção e reativação

@@ -30,3 +30,16 @@ As migrações `20261220131000` e `20261220131100` foram ensaiadas em PostgreSQL
 O limite histórico usa a carga oficial registrada até o fim da data de execução, no horário de Brasília. Se não houver carga comprovada na data, a nova gravação é rejeitada. Registros existentes são preservados para consulta.
 
 Ainda estão em aberto o vínculo da descautela com inspeção e reativação (T04/T05), a baixa da demanda por recuperação e a decisão de inservibilidade (T08/T09/T15), o teto da demanda trimestral total (T35) e o reprocessamento e detecção de conflitos físicos retroativos (T43). A demanda apta separada nesta etapa é só uma parcela da demanda total. A candidata segue sem migração no Supabase compartilhado ou publicação.
+
+## Descautela, inspeção e cobertura mensal
+
+A migração `20261220140000` faz novas devoluções passarem por inspeção antes da destinação. O lote recebido fica em saldo separado, fora do estoque livre para cautelas. A inspeção destina toda a quantidade de uma vez, entre estoque livre, demanda apta por periodicidade ou avaliação impeditiva. Nesta última opção, foto e justificativa são exigidas e uma ocorrência corretiva é aberta sem movimentar duas vezes o saldo. O recebimento e a inspeção usam autor autenticado e identificadores idempotentes. Devoluções antigas são preservadas.
+
+| Caso | Evidência |
+|---|---|
+| T04 | Carga 300, execução prévia 300, retorno 80 e 80 de demanda adicional. Meta 380, execução 300 e saldo 80. |
+| T05 | Carga 300, execução prévia 150, retorno 80 e 30 de demanda adicional. Meta 330, execução 150 e saldo 180. |
+
+O ensaio nativo confirmou os estoques antes e depois da inspeção, o bloqueio de visitante, a exigência de foto para um impedimento, a recusa de adicional superior ao lote e a proteção contra duplicidade. Os ajustes de cobertura integram a consulta do calendário e a rotina de arquivamento. Os testes unitários também confirmaram a distribuição em outubro aberto. O Chromium exercitou o novo fluxo com respostas simuladas.
+
+Esta rodada não fecha a baixa da demanda existente por resultado de intervenção ou decisão de inservibilidade, o controle da demanda trimestral total e a reconciliação de eventos físicos retroativos. As migrações foram ensaiadas em PostgreSQL 17 isolado e aguardam publicação autorizada.

@@ -96,3 +96,16 @@ test('T02: outubro aberto zera só as cotas futuras da chave concluída', () => 
   const travessa = apurarExercicio({ ...chave, componente: 'travessa' }, 300, registros, 9);
   assert.ok(travessa.meses.slice(10).every(m => m.cota > 0));
 });
+
+test('T04/T05: retorno reativa apenas a cobertura adicional em outubro aberto', () => {
+  for (const [executado, adicional, esperadas] of [
+    [150, 30, [60, 60, 60]],
+    [300, 80, [27, 27, 26]],
+  ]) {
+    const resultado = apurarExercicio(chave, 300 + adicional, [registro('cobertura', '2026-09-30', executado)],
+      9, undefined, 1, [{ data: '2026-10-05', variacao: adicional }]);
+    assert.equal(resultado.executado, executado);
+    assert.equal(resultado.saldo, 300 + adicional - executado);
+    assert.deepEqual(resultado.meses.slice(9).map(m => m.cota), esperadas);
+  }
+});

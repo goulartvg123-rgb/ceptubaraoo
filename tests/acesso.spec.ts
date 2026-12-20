@@ -232,7 +232,7 @@ test('operador registra recuperação e atualiza a ocorrência de manutenção',
   await expect(page.getByRole('row', { name: /Ensaio recuperado 0 1/ })).toBeVisible();
 });
 
-test('administrador emite cautela e registra devolução parcial de item alterado', async ({ page }) => {
+test('administrador emite cautela e separa a devolução parcial e conclui a inspeção', async ({ page }) => {
   const materiais = [{ id: 'material-1', codigo: 'HML', nome: 'Pranchão', apto: 10 }];
   const pendencias: object[] = [];
   await page.route(base + '/rest/v1/rpc/preparar_cautelas', route => route.fulfill({
@@ -261,9 +261,20 @@ test('administrador emite cautela e registra devolução parcial de item alterad
   await page.route(base + '/rest/v1/rpc/registrar_devolucao_item', async route => {
     expect(route.request().postDataJSON()).toMatchObject({
       p_equipagem: equipagem.id, p_item: 'item-1', p_quantidade: 2,
-      p_condicao: 'alterado', p_observacao: 'Avaria HML',
+      p_condicao: 'pendente_inspecao', p_observacao: 'Lote HML',
     });
     await route.fulfill({ json: 'devolucao-1' });
+  });
+  let inspecionado = false;
+  await page.route(base + '/rest/v1/rpc/consultar_retornos_para_inspecao', route => route.fulfill({
+    json: inspecionado ? [] : [{ id: 'lote-1', referencia: 'HML-1', codigo: 'HML', nome: 'Pranchão', quantidade: 2 }],
+  }));
+  await page.route(base + '/rest/v1/rpc/inspecionar_retorno_plano', route => {
+    expect(route.request().postDataJSON()).toMatchObject({
+      p_item: 'lote-1', p_livre: 1, p_trimestral: 1, p_adicional: 1, p_impeditivo: 0,
+    });
+    inspecionado = true;
+    return route.fulfill({ json: 'inspecao-1' });
   });
   await simularSessao(page, 'administrador');
   await page.getByRole('link', { name: 'Cautelas e devoluções' }).click();
@@ -283,10 +294,16 @@ test('administrador emite cautela e registra devolução parcial de item alterad
   await page.getByRole('button', { name: 'Devolver itens', exact: true }).click();
   await expect(page.locator('#documento-cautela #devolver')).toBeVisible();
   await page.getByLabel('Quantidade', { exact: true }).fill('2');
-  await page.getByLabel('Condição').selectOption('alterado');
-  await page.getByLabel('Observação').fill('Avaria HML');
+  await page.getByLabel('Observação', { exact: true }).fill('Lote HML');
   await page.getByRole('button', { name: 'Registrar devolução' }).click();
-  await expect(page.getByText('Devolução registrada.')).toBeVisible();
+  await expect(page.getByText('Devolução registrada. O lote aguarda inspeção.')).toBeVisible();
+  await page.getByText('Inspecionar lotes devolvidos').click();
+  await page.getByLabel('Aptas para estoque livre').fill('1');
+  await page.getByLabel('Aptas separadas para demanda trimestral').fill('1');
+  await page.getByLabel('Peças já atendidas que precisam de nova cobertura mensal').fill('1');
+  await page.getByRole('button', { name: 'Concluir inspeção do lote' }).click();
+  await expect(page.getByText('Inspeção concluída e saldos atualizados.')).toBeVisible();
+  await expect(page.getByText('Nenhum lote aguardando inspeção.')).toBeVisible();
 });
 
 test('Cautelas explica o bloqueio de emissão e aponta para o cadastro de militares', async ({ page }) => {

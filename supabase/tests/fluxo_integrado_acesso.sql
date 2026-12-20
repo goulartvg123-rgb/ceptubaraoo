@@ -143,12 +143,15 @@ begin
   perform set_config('request.jwt.claims', jsonb_build_object('sub', solicitante, 'role', 'authenticated')::text, true);
   item_cautela := (public.preparar_cautelas(a)->'pendencias'->0->>'id')::uuid;
   begin
-    perform public.registrar_devolucao_item(a, gen_random_uuid(), item_cautela, 5, 'apto', null);
+    perform public.registrar_devolucao_item(a, gen_random_uuid(), item_cautela, 5, 'pendente_inspecao', null);
     raise exception 'Devolução excedeu pendência';
   exception when check_violation then null;
   end;
-  assert public.registrar_devolucao_item(a, devolucao, item_cautela, 2, 'alterado', 'HML manutenção') = devolucao;
-  assert public.registrar_devolucao_item(a, devolucao, item_cautela, 2, 'alterado', 'HML manutenção') = devolucao;
+  assert public.registrar_devolucao_item(a, devolucao, item_cautela, 2, 'pendente_inspecao', 'HML manutenção') = devolucao;
+  assert public.registrar_devolucao_item(a, devolucao, item_cautela, 2, 'pendente_inspecao', 'HML manutenção') = devolucao;
+  perform public.inspecionar_retorno_plano(a,gen_random_uuid(),
+    (public.consultar_retornos_para_inspecao(a)->0->>'id')::uuid,0,0,0,0,2,0,
+    'HML manutenção','image/png','iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aZ1kAAAAASUVORK5CYII=');
   contexto := public.consultar_operacao_equipagem(a);
   assert (contexto->'cautelas'->0->>'pendente')::integer = 2, 'Pendência de cautela incorreta';
   assert (contexto->'devolucoes'->0->>'alterados')::integer = 2, 'Devolução alterada ausente';

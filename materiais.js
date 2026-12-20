@@ -54,7 +54,7 @@ function rotularQuantidade() {
 }
 lancamento.elements.p_tipo.addEventListener('change', rotularQuantidade);
 
-const estadosSaldo = ['apto_separado', 'cautelado', 'avaliacao', 'manutencao', 'inservivel', 'perdido'];
+const estadosSaldo = ['apto_separado', 'retorno_separado', 'cautelado', 'avaliacao', 'manutencao', 'inservivel', 'perdido'];
 
 async function anexarComprovante(equipagem, documento, arquivo) {
   if (!arquivo || arquivo.size < 8 || arquivo.size > 2097152) {
@@ -183,7 +183,7 @@ function mostrarFicha(material, condicoes) {
     (material.saldo_inicial_presumido ? ' · Saldo inicial de origem presumida' : '');
   const valores = [
     ['Carga oficial', material.carga], ['Físico no sistema', material.fisico], ['Apto e livre', material.apto],
-    ...['Apto separado', 'Cautelado', 'Em avaliação', 'Em manutenção', 'Inservível', 'Perdido']
+    ...['Apto separado', 'Retorno aguardando inspeção', 'Cautelado', 'Em avaliação', 'Em manutenção', 'Inservível', 'Perdido']
       .map((nome, i) => [nome, condicoes[estadosSaldo[i]] ?? 0]),
   ];
   el('saldos-ficha-material').replaceChildren(...valores.map(([nome, valor]) => {
@@ -340,7 +340,7 @@ async function consultar() {
     preencher('materiais', materiais.map(m => [m.codigo, m.saldo_inicial_presumido
       ? m.nome + (m.ultima_conferencia ? ' · Origem presumida · conferência registrada' : ' · Apto presumido · conferência pendente')
       : m.nome, m.modelo, m.carga, m.fisico, m.apto,
-      ...estadosSaldo.map(estado => condicoes[m.id]?.[estado] ?? 0)]), 12, 'Nenhum material ativo.');
+      ...estadosSaldo.map(estado => condicoes[m.id]?.[estado] ?? 0)]), 13, 'Nenhum material ativo.');
     const modeloAnterior = filtroModelo.value;
     const modelos = [...new Set(materiais.map(m=>m.modelo).filter(Boolean))].sort();
     filtroModelo.replaceChildren(new Option('Todos',''),...modelos.map(m=>new Option(m,m)));

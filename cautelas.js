@@ -7,6 +7,10 @@ const statusCautelas = el('status');
 const resultado = el('resultado');
 const painelDemanda = el('demanda-apta');
 const formDemanda = el('movimentar-demanda-apta');
+const painelInspecoes = el('inspecoes-retorno');
+const formInspecao = el('inspecionar-retorno');
+let lotesParaInspecao = [];
+let consultaInspecoes = 0;
 let materiaisDemanda = [];
 let consultaDemanda = 0;
 let pendencias = [];
@@ -177,10 +181,6 @@ function configurarItem() {
   devolver.elements.p_quantidade.max = Math.min(item?.pendente ?? 1, 2147483647);
 }
 
-function atualizarCondicao() {
-  devolver.elements.p_observacao.required = devolver.elements.p_condicao.value === 'alterado';
-}
-
 function selecionarPendencias(itens, selecionado) {
   pendenciasVisiveis = itens;
   receberItem.replaceChildren(...itens.map(p => new Option(
@@ -203,7 +203,6 @@ function abrirDevolucao(documento, selecionado) {
   cautelaEmDevolucao = documento.id;
   devolver.reset();
   selecionarPendencias(documento.pendencias, selecionado);
-  atualizarCondicao();
   el('status-retorno').textContent = 'Cautela ' + (documento.documento || documento.id);
   el('fechar-retorno-cautela').hidden = false;
   el('imprimir-cautela').before(retorno);
@@ -243,6 +242,7 @@ for (const papel of ['recebedor', 'entregador']) {
 
 async function carregar() {
   if (painelDemanda.open) carregarDemanda();
+  if (painelInspecoes.open) carregarInspecoes();
   const reabrir = cautelaEmDevolucao;
   fecharDevolucao();
   equipagem.disabled = true;
@@ -342,7 +342,6 @@ async function carregar() {
     filtrarItensCautela();
     el('emissao').hidden = false;
     fecharDevolucao();
-    atualizarCondicao();
     el('retorno').hidden = false;
     const abrir = reabrir || indicada;
     if (abrir && cautelas.some(c => c.id === abrir)) await abrirDocumentoCautela(abrir, Boolean(reabrir));
@@ -405,6 +404,27 @@ async function carregarDemanda() {
 painelDemanda.addEventListener('toggle', () => { if (painelDemanda.open) carregarDemanda(); });
 formDemanda.addEventListener('change', atualizarSaldoDemanda);
 
+async function carregarInspecoes() {
+  const consulta = ++consultaInspecoes;
+  const escopo = equipagem.value;
+  const status = el('status-inspecoes-retorno');
+  formInspecao.hidden = true;
+  status.textContent = 'Consultando lotes devolvidos…';
+  try {
+    const lotes = await CEP.rpc('consultar_retornos_para_inspecao', { p_equipagem: escopo });
+    if (consulta !== consultaInspecoes || escopo !== equipagem.value) return;
+    lotesParaInspecao = lotes;
+    formInspecao.elements.p_item.replaceChildren(...lotes.map(lote =>
+      new Option([lote.referencia, lote.codigo, lote.nome, lote.quantidade + ' peças'].filter(Boolean).join(' · '), lote.id)));
+    formInspecao.hidden = !lotes.length;
+    status.textContent = lotes.length ? '' : 'Nenhum lote aguardando inspeção.';
+  } catch (erro) {
+    if (consulta === consultaInspecoes && escopo === equipagem.value) status.textContent = erro.message;
+  }
+}
+
+painelInspecoes.addEventListener('toggle', () => { if (painelInspecoes.open) carregarInspecoes(); });
+
 function vincular(form, rpc, preparar, mensagem) {
   let id;
   form.addEventListener('input', () => { id = undefined; });
@@ -456,7 +476,25 @@ vincular(emitir, 'emitir_cautela_com_participantes', dados => {
 
 vincular(devolver, 'registrar_devolucao_item', dados => (
   { ...dados, p_quantidade: Number(dados.p_quantidade) }
-), 'Devolução registrada.');
+), 'Devolução registrada. O lote aguarda inspeção.');
+
+vincular(formInspecao, 'inspecionar_retorno_plano', async ({ foto, ...dados }) => {
+  const campos = ['p_livre', 'p_trimestral', 'p_semestral', 'p_anual', 'p_impeditivo'];
+  for (const campo of [...campos, 'p_adicional']) dados[campo] = Number(dados[campo]);
+  const lote = lotesParaInspecao.find(item => item.id === dados.p_item);
+  if (!lote || campos.reduce((total, campo) => total + dados[campo], 0) !== lote.quantidade ||
+      dados.p_adicional > lote.quantidade) {
+    throw new Error('Destine todas as peças do lote. A cobertura adicional não pode exceder a devolução.');
+  }
+  if (dados.p_impeditivo && (!dados.p_observacao.trim() || !foto.size)) {
+    throw new Error('Informe justificativa e foto para a condição impeditiva.');
+  }
+  if (foto.size && (!['image/jpeg', 'image/png'].includes(foto.type) || foto.size > 2097152)) {
+    throw new Error('Selecione uma imagem JPEG ou PNG de até 2 MiB.');
+  }
+  return { ...dados, p_foto_tipo: foto.size ? foto.type : null,
+    p_foto_base64: foto.size ? await CEP.arquivoBase64(foto) : null };
+}, 'Inspeção concluída e saldos atualizados.');
 
 vincular(perda, 'registrar_perda_documentada', async dados => {
   const arquivo = el('pdf-perda').files[0];
@@ -465,7 +503,6 @@ vincular(perda, 'registrar_perda_documentada', async dados => {
 }, 'Perda registrada.');
 
 receberItem.addEventListener('change', configurarItem);
-devolver.elements.p_condicao.addEventListener('change', atualizarCondicao);
 equipagem.addEventListener('change', () => { resultado.textContent = ''; fecharDevolucao(); carregar(); });
 CEP.rpc('contexto_equipagens').then(({ geral, equipagens }) => {
   CEPVisual.contexto({ geral, equipagens });
@@ -482,6 +519,7 @@ CEP.rpc('contexto_equipagens').then(({ geral, equipagens }) => {
   CEPNavegacao.mostrar(equipagem);
   el('escopo').hidden = false;
   painelDemanda.hidden = false;
+  painelInspecoes.hidden = false;
   return carregar();
 }).catch(error => { statusCautelas.textContent = error.message; });
 

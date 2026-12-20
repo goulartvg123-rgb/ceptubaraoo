@@ -176,11 +176,15 @@ begin
   assert saldo_ciclo->>'apto_livre'='9' and saldo_ciclo->>'cautelado'='8';
   select (p->>'id')::uuid into strict item_ciclo
   from jsonb_array_elements(public.preparar_cautelas(eq)->'pendencias') p where p->>'cautela'=cautela_ciclo::text;
-  perform public.registrar_devolucao_item(eq,devolucao_ciclo,item_ciclo,2,'apto','HML retorno');
-  perform public.registrar_devolucao_item(eq,devolucao_ciclo,item_ciclo,2,'apto','HML retorno');
+  perform public.registrar_devolucao_item(eq,devolucao_ciclo,item_ciclo,2,'pendente_inspecao','HML retorno');
+  perform public.registrar_devolucao_item(eq,devolucao_ciclo,item_ciclo,2,'pendente_inspecao','HML retorno');
+  perform public.inspecionar_retorno_plano(eq,gen_random_uuid(),
+    (public.consultar_retornos_para_inspecao(eq)->0->>'id')::uuid,2,0,0,0,0,0,null,null,null);
   saldo_ciclo:=public.saldos_por_condicao(eq)->(ciclo::text);
   assert saldo_ciclo->>'apto_livre'='11' and saldo_ciclo->>'cautelado'='6';
-  perform public.registrar_devolucao_item(eq,gen_random_uuid(),item_ciclo,4,'alterado','HML avaria');
+  perform public.registrar_devolucao_item(eq,gen_random_uuid(),item_ciclo,4,'pendente_inspecao','HML avaria');
+  perform public.inspecionar_retorno_plano(eq,gen_random_uuid(),
+    (public.consultar_retornos_para_inspecao(eq)->0->>'id')::uuid,0,0,0,0,4,0,'HML avaria','image/png','iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aZ1kAAAAASUVORK5CYII=');
   saldo_ciclo:=public.saldos_por_condicao(eq)->(ciclo::text);
   assert saldo_ciclo->>'avaliacao'='4' and saldo_ciclo->>'cautelado'='2';
 
