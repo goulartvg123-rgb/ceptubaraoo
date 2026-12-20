@@ -232,12 +232,14 @@ test('operador registra recuperação e atualiza a ocorrência de manutenção',
   await expect(page.getByRole('row', { name: /Ensaio recuperado 0 1/ })).toBeVisible();
 });
 
-test('administrador emite cautela e separa a devolução parcial e conclui a inspeção', async ({ page }) => {
+test('operador emite cautela e separa a devolução parcial e conclui a inspeção', async ({ page }) => {
   const materiais = [{ id: 'material-1', codigo: 'HML', nome: 'Pranchão', apto: 10 }];
   const pendencias: object[] = [];
   await page.route(base + '/rest/v1/rpc/preparar_cautelas', route => route.fulfill({
     json: {
       vinculado: true, pode_emitir: true, materiais, pendencias,
+      entregador: { numero: '008', graduacao: 'Sd', nome_guerra: 'Entrega' },
+      autorizador: { numero: '009', graduacao: 'Sgt', nome_guerra: 'Autoriza' },
       participantes_historico: [{ numero: '007', graduacao: 'Cb', nome_guerra: 'HML' }],
       cautelas: pendencias.length ? [{ id: 'cautela-1', referencia: 'HML-1', finalidade: 'Ensaio',
         situacao: 'aberta', pendente: 4, data: '2026-12-05' }] : [],
@@ -245,10 +247,10 @@ test('administrador emite cautela e separa a devolução parcial e conclui a ins
   }));
   await page.route(base + '/rest/v1/rpc/emitir_cautela_com_participantes', async route => {
     expect(route.request().postDataJSON()).toMatchObject({
-      p_equipagem: equipagem.id, p_documento: 'HML-1', p_finalidade: 'Ensaio',
+      p_equipagem: equipagem.id, p_documento: 'Emissão pelo sistema', p_finalidade: 'Ensaio',
       p_destino: 'Local de ensaio', p_previsao_devolucao: '2200-01-01',
       p_recebedor: { numero: '007', graduacao: 'Cb', nome_guerra: 'HML' },
-      p_entregador: { numero: '008', graduacao: 'Sd', nome_guerra: 'Entrega' },
+      p_entregador: null,
       p_itens: [{ material_id: materiais[0].id, quantidade: 4 }],
     });
     pendencias.push({ id: 'item-1', codigo: 'HML', nome: 'Pranchão', finalidade: 'Ensaio', pendente: 4 });
@@ -276,14 +278,12 @@ test('administrador emite cautela e separa a devolução parcial e conclui a ins
     inspecionado = true;
     return route.fulfill({ json: 'inspecao-1' });
   });
-  await simularSessao(page, 'administrador');
+  await simularSessao(page, 'operador');
   await page.getByRole('link', { name: 'Cautelas e devoluções' }).click();
+  await expect(page.getByText(/Conferi e entreguei.*Entrega/)).toBeVisible();
+  await expect(page.getByText(/Autorização presencial.*Autoriza/)).toBeVisible();
   await page.getByLabel('Número do recebedor').fill('007');
   await expect(page.getByLabel('Nome de guerra do recebedor')).toHaveValue('HML');
-  await page.getByLabel('Número do entregador').fill('008');
-  await page.getByLabel('Posto ou graduação do entregador').fill('Sd');
-  await page.getByLabel('Nome de guerra do entregador').fill('Entrega');
-  await page.getByLabel('Referência do documento').fill('HML-1');
   await page.getByLabel('Finalidade').fill('Ensaio');
   await page.getByLabel('Destino ou local').fill('Local de ensaio');
   await page.getByLabel('Previsão de devolução').fill('2200-01-01');
@@ -312,7 +312,7 @@ test('Cautelas explica o bloqueio de emissão e aponta para o cadastro de milita
   }));
   await simularSessao(page, 'administrador', true);
   await page.goto('./cautelas.html');
-  await expect(page.getByText(/Vincule a conta de quem emite/)).toBeVisible();
+  await expect(page.getByText(/Vincule sua conta a um militar ativo/)).toBeVisible();
   await expect(page.locator('#orientacao-emissao a')).toHaveAttribute('href', /administracao.html#militares$/);
   await expect(page.getByRole('button', { name: 'Emitir cautela' })).toBeHidden();
 });
@@ -474,7 +474,7 @@ test('administrador baixa o DIEx pela cautela', async ({ page }) => {
   await simularSessao(page, 'administrador');
   await page.getByRole('link', { name: 'Cautelas e devoluções' }).click();
   await page.getByRole('button', { name: 'Abrir documento' }).click();
-  await expect(page.getByRole('heading', { name: /Cautela de material/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Cautela de material/i })).toBeVisible();
   await expect(page.getByText('Administrador HML')).toBeVisible();
   await expect(page.getByText('Local de ensaio')).toBeVisible();
   const download = page.waitForEvent('download');

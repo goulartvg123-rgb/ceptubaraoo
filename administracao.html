@@ -67,6 +67,15 @@
 <p id="estado-equipagem" role="status"></p>
 </form>
 </details>
+<details>
+<summary>Configurar prefixo de cautela</summary>
+<form id="configurar-prefixo-cautela">
+<label>Equipagem do prefixo <select name="p_equipagem" required></select></label>
+<label>Prefixo de três letras <input name="p_prefixo" pattern="[A-Za-z]{3}" maxlength="3" required></label>
+<button type="submit">Salvar prefixo</button>
+<p id="estado-prefixo-cautela" role="status"></p>
+</form>
+</details>
 <h3>Usuários cadastrados</h3><ul id="usuarios"></ul>
 <form id="designar">
 <h3>Designar administrador de equipagem</h3>

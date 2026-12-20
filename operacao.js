@@ -69,9 +69,9 @@ const data = valor => valor?.split('-').reverse().join('/') || '—';
 
 const secoes = [
   ['Cautelas', 'cautelas', ['Cautela', 'Finalidade', 'Abertura', 'Situação', 'Pendente', 'Perdido'],
-    c => [c.id, c.finalidade, dataHora(c.criado_em), c.situacao, c.pendente, c.perdido]],
+    c => [c.numero || c.id, c.finalidade, dataHora(c.criado_em), c.situacao, c.pendente, c.perdido]],
   ['Devoluções', 'devolucoes', ['Cautela', 'Registro', 'Aptos', 'Alterados', 'Aguardando inspeção'],
-    d => [d.cautela_id, dataHora(d.registrado_em), d.aptos, d.alterados, d.aguardando_inspecao ?? 0]],
+    d => [d.numero || d.cautela_id, dataHora(d.registrado_em), d.aptos, d.alterados, d.aguardando_inspecao ?? 0]],
   ['Ocorrências de manutenção', 'manutencao', ['Material', 'Abertura', 'Descrição', 'Estado', 'Pendente', 'Recuperado', 'Inservível'],
     o => [o.codigo + ' · ' + o.nome, dataHora(o.criado_em), o.descricao, o.estado, o.pendente, o.recuperado, o.inservivel]],
   ['Bloqueios de manutenção', 'bloqueios', ['Início', 'Fim', 'Motivo'],

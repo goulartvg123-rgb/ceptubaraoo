@@ -59,15 +59,11 @@
 <label>Posto ou graduação do recebedor <input name="recebedor_graduacao" maxlength="50" required></label>
 <label>Nome de guerra do recebedor <input name="recebedor_nome_guerra" maxlength="100" required></label>
 </fieldset>
-<fieldset><legend>Quem confere e entrega o material</legend>
-<label>Número do entregador <input name="entregador_numero" list="historico-participantes-cautela" maxlength="50" required></label>
-<label>Posto ou graduação do entregador <input name="entregador_graduacao" maxlength="50" required></label>
-<label>Nome de guerra do entregador <input name="entregador_nome_guerra" maxlength="100" required></label>
-</fieldset>
+<p id="entregador-cautela"></p>
 <datalist id="historico-participantes-cautela"></datalist>
 <p id="autorizador-cautela"></p>
 <fieldset><legend>Identificação da cautela</legend>
-<label>Referência do documento <input name="p_documento" maxlength="200" required></label>
+<p>O número da cautela é gerado na confirmação da emissão.</p>
 <label>OM ou seção <input name="p_om_secao" maxlength="140"></label>
 <label>Finalidade <textarea name="p_finalidade" maxlength="500" rows="2" required></textarea></label>
 <label>Destino ou local <input name="p_destino" maxlength="240" required></label>

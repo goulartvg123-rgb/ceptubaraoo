@@ -19,8 +19,8 @@ begin
   insert into auth.users(id,email,aud,role,is_anonymous)
     select id,id||'@example.invalid','authenticated','authenticated',false
     from unnest(array[admin,operador,visitante]) id;
-  insert into gestao.militares(id,graduacao,nome_completo,nome_guerra)
-    values(militar,'Cb','Responsável fictício','HML');
+  insert into gestao.militares(id,graduacao,nome_completo,nome_guerra,numero)
+    values(militar,'Cb','Responsável fictício','HML','HMD-01');
   insert into gestao.perfis(usuario_id,militar_id) values(admin,militar),(operador,null),(visitante,null);
   insert into gestao.permissoes(equipagem_id,usuario_id,papel) values(eq,admin,'administrador'),(eq,operador,'operador');
   insert into gestao.materiais(id,equipagem_id,codigo,nome) values(material,eq,'HML-'||material,'Peça fictícia'),

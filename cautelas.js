@@ -15,7 +15,6 @@ let materiaisDemanda = [];
 let consultaDemanda = 0;
 let pendencias = [];
 let administradas = new Set();
-let administradorGeral = false;
 let consultaAdministrativa = new Set();
 const perda = el('registrar-perda');
 const seletorCautela = el('cautela-documento');
@@ -51,12 +50,12 @@ function montarFicha(conteudo, documento) {
   const ficha = documento.ficha ?? {};
   const cabecalho = document.createElement('header');
   const brasao = document.createElement('img');
-  brasao.src = './prototipo-visual/brasao-cep-transparente.png';
-  brasao.alt = 'Brasão da Companhia de Engenharia de Pontes';
-  cabecalho.append(brasao, texto('p', 'MINISTÉRIO DA DEFESA · EXÉRCITO BRASILEIRO'),
-    texto('p', '4º BATALHÃO DE ENGENHARIA DE COMBATE'),
-    texto('h2', 'Cautela de material — ' + equipagem.selectedOptions[0].textContent),
-    texto('p', 'Nº ' + (documento.documento || documento.id)));
+  brasao.src = './prototipo-visual/brasao-batalhao-cautela.png';
+  brasao.alt = 'Brasão do 4º Batalhão de Engenharia de Combate';
+  cabecalho.append(brasao, texto('p', 'MINISTÉRIO DA DEFESA'),
+    texto('p', 'EXÉRCITO BRASILEIRO'), texto('p', '4º BATALHÃO DE ENGENHARIA DE COMBATE'),
+    texto('p', 'COMPANHIA DE ENGENHARIA DE PONTES'),
+    texto('h2', 'Cautela de Material Nº ' + (documento.documento || documento.id)));
   if (typeof qrcode === 'function') {
     const url = new URL('./cautelas.html', location.href);
     url.searchParams.set('equipagem', equipagem.value);
@@ -72,11 +71,13 @@ function montarFicha(conteudo, documento) {
   }
   const detalhes = document.createElement('dl');
   detalhes.className = 'dados-ficha-cautela';
+  const recebedor = documento.participantes?.recebedor;
   for (const [chave, valor] of [
-    ['Finalidade', documento.finalidade], ['Destino ou local', ficha.destino],
-    ['Responsável pelo material', identidade(documento.participantes?.recebedor)], ['OM ou seção', ficha.om_secao],
-    ['Data da retirada', dataCivil(documento.data)], ['Previsão de devolução', dataCivil(ficha.previsao_devolucao)],
-    ['Observações da emissão', ficha.observacao],
+    ['Posto/Graduação e nº', [recebedor?.graduacao, recebedor?.numero].filter(Boolean).join(' · ')],
+    ['Responsável', recebedor?.nome_completo || recebedor?.nome_guerra],
+    ['OM/Seção', ficha.om_secao], ['Finalidade/Missão', documento.finalidade],
+    ['Destino/Local', ficha.destino], ['Data da cautela', dataCivil(documento.data)],
+    ['Observações da emissão', ficha.observacao], ['Previsão de devolução', dataCivil(ficha.previsao_devolucao)],
   ]) {
     const campo = document.createElement('div');
     campo.append(texto('dt', chave), texto('dd', valor || '—'));
@@ -84,8 +85,14 @@ function montarFicha(conteudo, documento) {
   }
 
   const tabela = document.createElement('table');
-  const linhaCabecalho = tabela.createTHead().insertRow();
-  for (const valor of ['Ord.', 'Material', 'Saída', 'Devolvido', 'Pendente', 'Perda']) {
+  const topo = tabela.createTHead();
+  const painel = topo.insertRow().insertCell();
+  painel.colSpan = 9;
+  painel.className = 'cabecalho-ficha-cautela';
+  painel.append(cabecalho, texto('p', 'Recebi do Encarregado de Material da Companhia de Engenharia de Pontes o material abaixo relacionado, ficando responsável por sua guarda, conservação e restituição.'), detalhes);
+  const linhaCabecalho = topo.insertRow();
+  for (const valor of ['Item', 'Material', 'Qtd. carga', 'Qtd. entregue', 'Qtd. devolvida',
+    'Qtd. pendente', 'Perda', 'Estado / Alterações', 'Conf.']) {
     const coluna = texto('th', valor);
     coluna.scope = 'col';
     linhaCabecalho.append(coluna);
@@ -93,7 +100,8 @@ function montarFicha(conteudo, documento) {
   const corpo = tabela.createTBody();
   for (const [indice, item] of documento.itens.entries()) {
     const linha = corpo.insertRow();
-    for (const valor of [indice + 1, item.codigo + ' · ' + item.nome, item.quantidade, item.devolvido, item.pendente, item.perdido]) {
+    for (const valor of [indice + 1, item.codigo + ' · ' + item.nome, item.carga, item.quantidade, item.devolvido, item.pendente,
+      item.perdido, item.alteracoes, item.conferencias]) {
       linha.insertCell().textContent = valor ?? '—';
     }
   }
@@ -103,20 +111,31 @@ function montarFicha(conteudo, documento) {
 
   const assinaturas = document.createElement('div');
   assinaturas.className = 'assinaturas-cautela';
-  for (const [chave, rotulo] of [['entregador','Conferi e entreguei'], ['recebedor','Recebi o material'],
-    ['autorizador','Autorizado pelo administrador da equipagem']]) {
+  for (const [pessoa, rotulo] of [
+    [recebedor, 'Responsável pelo material / Recebi'],
+    [documento.participantes?.entregador, 'Conferi e entreguei'],
+    [documento.participantes?.autorizador, 'Autorizado pelo administrador'],
+    [documento.ultima_devolucao?.conferente, 'Conferência / devolução'],
+  ]) {
     const assinatura = document.createElement('div');
-    assinatura.append(texto('strong', rotulo), texto('p', identidade(documento.participantes?.[chave], chave === 'autorizador')));
+    assinatura.append(texto('strong', rotulo), texto('p', pessoa ? identidade(pessoa, true) : '—'));
     assinaturas.append(assinatura);
   }
-  conteudo.replaceChildren(cabecalho, detalhes, texto('h3', 'Relação do material'), relacao,
-    texto('h3', 'Entrega do material'), assinaturas, texto('h3', 'Controle de devolução'),
-    texto('p', 'Situação registrada: ' + (documento.situacao || '—')),
-    texto('p', 'Última devolução: ' + dataCivil(documento.ultima_devolucao?.data)),
-    texto('p', 'Observações do retorno: ' + (documento.ultima_devolucao?.observacao || '—')),
-    texto('p', 'Conferido no retorno: ' + (documento.ultima_devolucao?.conferente
-      ? identidade(documento.ultima_devolucao.conferente) : '____________________')),
-    texto('p', 'Assinatura de quem entrega na devolução: ____________________'));
+  const resumo = document.createElement('section');
+  resumo.className = 'resumo-ficha-cautela';
+  const historico = documento.devolucoes ?? (documento.ultima_devolucao ? [documento.ultima_devolucao] : []);
+  resumo.append(
+    texto('p', 'Observações do retorno: ' + (historico.filter(d => d.observacao)
+      .map(d => dataCivil(d.data) + ' · ' + d.observacao).join(' | ') || '—')),
+    texto('p', 'Situação: ' + (documento.situacao || '—') + '   ·   Última devolução: ' +
+      dataCivil(documento.ultima_devolucao?.data) + '   ·   Conferido no retorno: ' +
+      (documento.ultima_devolucao?.conferente ? identidade(documento.ultima_devolucao.conferente, true) : '—')));
+  if (historico.length > 1) {
+    const lista = document.createElement('ul');
+    lista.append(...historico.map(d => texto('li', dataCivil(d.data) + ' · ' + identidade(d.conferente, true))));
+    resumo.append(texto('strong', 'Conferentes das devoluções'), lista);
+  }
+  conteudo.replaceChildren(relacao, resumo, assinaturas);
 }
 
 function opcaoCautela(cautela) {
@@ -132,6 +151,33 @@ el('imprimir-cautela').addEventListener('click', () => {
     document.body.classList.remove('imprimir-cautela');
   }
 });
+
+window.addEventListener('beforeprint', () => {
+  if (!document.body.classList.contains('imprimir-cautela')) return;
+  const ficha = el('conteudo-cautela');
+  const tabela = ficha.querySelector('table');
+  if (!tabela || el('paginas-ficha-cautela')) return;
+  const paginas = document.createElement('div');
+  paginas.id = 'paginas-ficha-cautela';
+  const linhas = [...tabela.tBodies[0].rows];
+  const linhasPorPagina = 12;
+  for (let inicio = 0; inicio < Math.max(linhas.length, 1); inicio += linhasPorPagina) {
+    const pagina = document.createElement('article');
+    const copia = tabela.cloneNode(false);
+    copia.append(tabela.tHead.cloneNode(true));
+    const corpo = copia.createTBody();
+    corpo.append(...linhas.slice(inicio, inicio + linhasPorPagina).map(linha => linha.cloneNode(true)));
+    pagina.append(copia);
+    if (inicio + linhasPorPagina >= linhas.length) {
+      pagina.append(...[...ficha.querySelectorAll('.resumo-ficha-cautela,.assinaturas-cautela')]
+        .map(bloco => bloco.cloneNode(true)));
+    }
+    paginas.append(pagina);
+  }
+  ficha.append(paginas);
+});
+
+window.addEventListener('afterprint', () => el('paginas-ficha-cautela')?.remove());
 
 async function abrirDocumentoCautela(id, iniciarDevolucao = false) {
   const botao = el('consultar-cautela');
@@ -230,7 +276,7 @@ function filtrarCautelas() {
 el('buscar-cautela').addEventListener('input', filtrarCautelas);
 el('filtrar-cautela').addEventListener('change', filtrarCautelas);
 
-for (const papel of ['recebedor', 'entregador']) {
+for (const papel of ['recebedor']) {
   emitir.elements[papel + '_numero'].addEventListener('input', event => {
     const numero = event.currentTarget.value.trim().toLowerCase();
     const sugestoes = historicoParticipantes.filter(p => p.numero.trim().toLowerCase() === numero);
@@ -313,9 +359,11 @@ async function carregar() {
     historicoParticipantes = dados.participantes_historico ?? [];
     el('historico-participantes-cautela').replaceChildren(...historicoParticipantes.map(p =>
       new Option(p.graduacao + ' · ' + p.nome_guerra, p.numero)));
+    el('entregador-cautela').textContent = dados.entregador
+      ? 'Conferi e entreguei · ' + identidade(dados.entregador, true) : '';
     el('autorizador-cautela').textContent = dados.autorizador
-      ? 'Autorização · ' + identidade(dados.autorizador, true)
-      : 'A autorização é registrada com o militar vinculado à conta do administrador da equipagem.';
+      ? 'Autorização presencial · ' + identidade(dados.autorizador, true)
+      : 'O administrador designado deve ter cadastro militar completo para constar na autorização presencial.';
     emitir.elements.p_previsao_devolucao.min = hojeCautela();
     el('materiais').replaceChildren(...dados.materiais.map(m => {
       const rotulo = document.createElement('label');
@@ -330,13 +378,11 @@ async function carregar() {
       rotulo.append(quantidade);
       return rotulo;
     }));
-    const motivoEmissao = !administradas.has(equipagem.value) ? 'A emissão é feita pelo administrador da equipagem.'
-      : !dados.vinculado ? 'Vincule a conta de quem emite a um militar ativo antes de registrar uma cautela.'
+    const motivoEmissao = !dados.vinculado ? 'Vincule sua conta a um militar ativo com graduação, número e nome antes de emitir a cautela.'
       : !dados.pode_emitir ? 'A conta atual não pode emitir cautelas nesta equipagem.'
       : !dados.materiais.length ? 'Nenhum material apto e livre está disponível para cautela.' : '';
     el('situacao-emissao').textContent = motivoEmissao;
-    el('orientacao-emissao').hidden = !administradorGeral || !administradas.has(equipagem.value)
-      || dados.vinculado;
+    el('orientacao-emissao').hidden = dados.vinculado;
     emitir.hidden = !!motivoEmissao;
     el('buscar-material-cautela').value = '';
     filtrarItensCautela();
@@ -463,7 +509,7 @@ vincular(emitir, 'emitir_cautela_com_participantes', dados => {
     resultado.textContent = 'Informe a quantidade de pelo menos um material.';
     return null;
   }
-  for (const papel of ['recebedor', 'entregador']) {
+  for (const papel of ['recebedor']) {
     const pessoa = {};
     for (const chave of ['numero','graduacao','nome_guerra']) {
       pessoa[chave] = dados[papel + '_' + chave];
@@ -471,7 +517,7 @@ vincular(emitir, 'emitir_cautela_com_participantes', dados => {
     }
     dados['p_' + papel] = pessoa;
   }
-  return { ...dados, p_itens: itens };
+  return { ...dados, p_documento: 'Emissão pelo sistema', p_entregador: null, p_itens: itens };
 }, 'Cautela emitida.');
 
 vincular(devolver, 'registrar_devolucao_item', dados => (
@@ -506,7 +552,6 @@ receberItem.addEventListener('change', configurarItem);
 equipagem.addEventListener('change', () => { resultado.textContent = ''; fecharDevolucao(); carregar(); });
 CEP.rpc('contexto_equipagens').then(({ geral, equipagens }) => {
   CEPVisual.contexto({ geral, equipagens });
-  administradorGeral = geral === true;
   consultaAdministrativa = new Set(equipagens.filter(e => e.papel === 'administrador').map(e => e.id));
   administradas = new Set(equipagens.filter(e => e.papel === 'administrador').map(e => e.id));
   const permitidas = equipagens.filter(e => ['administrador', 'operador'].includes(e.papel));

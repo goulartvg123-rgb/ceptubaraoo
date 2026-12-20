@@ -69,7 +69,7 @@ begin
 
   perform set_config('request.jwt.claims',jsonb_build_object('sub',geral,'role','authenticated')::text,true);
   assert public.meu_acesso_administrativo();
-  assert public.salvar_militar(id_militar,'HML','HML Cadastro Original','HML',null,null,true)=id_militar;
+  assert public.salvar_militar(id_militar,'HML','HML Cadastro Original','HML','HML-02',null,true)=id_militar;
   perform public.vincular_militar(id_militar,admin);
 
   perform set_config('request.jwt.claims',jsonb_build_object('sub',admin,'role','authenticated')::text,true);

@@ -215,6 +215,41 @@ function configurarEquipagens(iniciais) {
   const botao = form.querySelector('button');
   const status = el('estado-equipagem');
   const registros = iniciais.map(e => ({ ...e }));
+  const prefixos = el('configurar-prefixo-cautela');
+  const equipagemPrefixo = prefixos.elements.p_equipagem;
+  const campoPrefixo = prefixos.elements.p_prefixo;
+  const statusPrefixo = el('estado-prefixo-cautela');
+
+  function listarPrefixos() {
+    const anterior = equipagemPrefixo.value;
+    equipagemPrefixo.replaceChildren(...registros.map(e => new Option(e.nome, e.id)));
+    if (anterior) equipagemPrefixo.value = anterior;
+    preencherPrefixo();
+  }
+
+  function preencherPrefixo() {
+    campoPrefixo.value = registros.find(e => e.id === equipagemPrefixo.value)?.prefixo_cautela ?? '';
+  }
+
+  equipagemPrefixo.addEventListener('change', preencherPrefixo);
+  prefixos.addEventListener('submit', async event => {
+    event.preventDefault();
+    const dados = Object.fromEntries(new FormData(prefixos));
+    const salvarPrefixo = prefixos.querySelector('button');
+    salvarPrefixo.disabled = true;
+    try {
+      const prefixo = await CEP.rpc('configurar_prefixo_cautela', dados);
+      registros.find(e => e.id === dados.p_equipagem).prefixo_cautela = prefixo;
+      preencherPrefixo();
+      statusPrefixo.textContent = 'Prefixo salvo.';
+    } catch (erro) {
+      statusPrefixo.textContent = erro.message;
+    } finally {
+      salvarPrefixo.disabled = false;
+    }
+  });
+  listarPrefixos();
+
   let novoId;
 
   function listar(id = '') {
@@ -241,10 +276,11 @@ function configurarEquipagens(iniciais) {
     try {
       await CEP.rpc('salvar_equipagem', dados);
       const existente = registros.findIndex(e => e.id === id);
-      const atualizado = { id, codigo: dados.p_codigo, nome: dados.p_nome, estado: dados.p_estado };
+      const atualizado = { ...registros[existente], id, codigo: dados.p_codigo, nome: dados.p_nome, estado: dados.p_estado };
       if (existente < 0) registros.push(atualizado);
       else registros[existente] = atualizado;
       listar(id);
+      listarPrefixos();
       preencher();
       el('equipagens').replaceChildren(...registros.map(e => item([e.nome, e.codigo, e.estado].join(' · '))));
       const destino = el('equipagem-alvo');

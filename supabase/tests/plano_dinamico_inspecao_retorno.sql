@@ -19,11 +19,11 @@ declare
   executado integer;
   foto text := 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aZ1kAAAAASUVORK5CYII=';
 begin
-  insert into gestao.equipagens(id,codigo,nome) values(eq,'hml-'||eq,'Equipagem fictícia');
+  insert into gestao.equipagens(id,codigo,nome,prefixo_cautela) values(eq,'hml-'||eq,'Equipagem fictícia','HMR');
   select id into strict outra from gestao.equipagens where codigo='portada_leve';
   insert into auth.users(id,email,aud,role,is_anonymous)
     select id,id||'@example.invalid','authenticated','authenticated',false from unnest(array[admin,visitante]) id;
-  insert into gestao.militares(id,graduacao,nome_completo,nome_guerra) values(militar,'Cb','Pessoa fictícia','Teste');
+  insert into gestao.militares(id,graduacao,nome_completo,nome_guerra,numero) values(militar,'Cb','Pessoa fictícia','Teste','HMR-01');
   insert into gestao.perfis(usuario_id,militar_id) values(admin,militar),(visitante,null);
   insert into gestao.permissoes(equipagem_id,usuario_id,papel) values(eq,admin,'administrador');
 
