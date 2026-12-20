@@ -30,11 +30,24 @@ summary{cursor:pointer;margin-block:8px;font-weight:600}
 .formulario-cautela fieldset{border:1px solid #dce3dc;border-radius:.5rem;margin:0 0 1rem;min-width:0}
 #conteudo-cautela header{text-align:center;position:relative}
 #conteudo-cautela header img{width:3.5rem;height:auto}
-#conteudo-cautela header .qr-ficha-cautela{width:5rem}
+#conteudo-cautela header .qr-ficha-cautela{width:5rem;position:absolute;top:0;right:0}
+#conteudo-cautela header{padding-inline:5rem}
 #conteudo-cautela header p{margin:.2rem 0}
 #conteudo-cautela dl{display:grid;grid-template-columns:minmax(7rem,1fr) 2fr;gap:.35rem .75rem}
 #conteudo-cautela dt{font-weight:650}
 #conteudo-cautela dd{margin:0;overflow-wrap:anywhere}
+#conteudo-cautela .dados-ficha-cautela{grid-template-columns:1fr 1fr;gap:0;border:1px solid #cbd5cd}
+.dados-ficha-cautela>div{padding:.4rem .6rem;border:1px solid #e0e5df;min-width:0}
+.dados-ficha-cautela>div:last-child{grid-column:1/-1}
+.filtros-cautela{display:flex;flex-wrap:wrap;gap:0 1rem}
+.cartao-cautela{padding:.75rem;border:1px solid #dce3dc;border-radius:.5rem;margin-block:.5rem}
+.cartao-cautela p{margin:.25rem 0}
+@media(max-width:520px){#conteudo-cautela header{padding-inline:0}#conteudo-cautela header .qr-ficha-cautela{width:3rem}}
+@media print{
+  #documento-cautela #retorno,.acoes-retorno-cautela{display:none}
+  #conteudo-cautela header{padding-inline:5rem}
+  #conteudo-cautela header .qr-ficha-cautela{width:5rem}
+}
 .assinaturas-cautela{display:grid;grid-template-columns:repeat(auto-fit,minmax(10rem,1fr));gap:1rem;break-inside:avoid}
 .assinaturas-cautela>div{border-top:1px solid;margin-top:1.5rem;text-align:center;padding-top:.35rem}
 .orientacao-tabela{font-size:.875rem}

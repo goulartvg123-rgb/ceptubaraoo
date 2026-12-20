@@ -238,18 +238,26 @@ test('administrador emite cautela e registra devolução parcial de item alterad
   await page.route(base + '/rest/v1/rpc/preparar_cautelas', route => route.fulfill({
     json: {
       vinculado: true, pode_emitir: true, materiais, pendencias,
-      militares: [{ id: 'militar-1', nome: 'HML militar' }],
+      participantes_historico: [{ numero: '007', graduacao: 'Cb', nome_guerra: 'HML' }],
+      cautelas: pendencias.length ? [{ id: 'cautela-1', referencia: 'HML-1', finalidade: 'Ensaio',
+        situacao: 'aberta', pendente: 4, data: '2026-12-05' }] : [],
     },
   }));
-  await page.route(base + '/rest/v1/rpc/emitir_cautela_documentada', async route => {
+  await page.route(base + '/rest/v1/rpc/emitir_cautela_com_participantes', async route => {
     expect(route.request().postDataJSON()).toMatchObject({
       p_equipagem: equipagem.id, p_documento: 'HML-1', p_finalidade: 'Ensaio',
       p_destino: 'Local de ensaio', p_previsao_devolucao: '2200-01-01',
+      p_recebedor: { numero: '007', graduacao: 'Cb', nome_guerra: 'HML' },
+      p_entregador: { numero: '008', graduacao: 'Sd', nome_guerra: 'Entrega' },
       p_itens: [{ material_id: materiais[0].id, quantidade: 4 }],
     });
     pendencias.push({ id: 'item-1', codigo: 'HML', nome: 'Pranchão', finalidade: 'Ensaio', pendente: 4 });
     await route.fulfill({ json: 'cautela-1' });
   });
+  await page.route(base + '/rest/v1/rpc/documento_cautela', r => r.fulfill({
+    json: { id: 'cautela-1', documento: 'HML-1', data: '2026-12-05', itens: [], pendencias },
+  }));
+  await page.route(base + '/rest/v1/rpc/consultar_perdas_cautela', r => r.fulfill({ json: [] }));
   await page.route(base + '/rest/v1/rpc/registrar_devolucao_item', async route => {
     expect(route.request().postDataJSON()).toMatchObject({
       p_equipagem: equipagem.id, p_item: 'item-1', p_quantidade: 2,
@@ -259,8 +267,11 @@ test('administrador emite cautela e registra devolução parcial de item alterad
   });
   await simularSessao(page, 'administrador');
   await page.getByRole('link', { name: 'Cautelas e devoluções' }).click();
-  await page.getByLabel('Recebedor').selectOption('militar-1');
-  await page.getByLabel('Entregador').selectOption('militar-1');
+  await page.getByLabel('Número do recebedor').fill('007');
+  await expect(page.getByLabel('Nome de guerra do recebedor')).toHaveValue('HML');
+  await page.getByLabel('Número do entregador').fill('008');
+  await page.getByLabel('Posto ou graduação do entregador').fill('Sd');
+  await page.getByLabel('Nome de guerra do entregador').fill('Entrega');
   await page.getByLabel('Referência do documento').fill('HML-1');
   await page.getByLabel('Finalidade').fill('Ensaio');
   await page.getByLabel('Destino ou local').fill('Local de ensaio');
@@ -268,6 +279,9 @@ test('administrador emite cautela e registra devolução parcial de item alterad
   await page.getByLabel('HML · Pranchão').fill('4');
   await page.getByRole('button', { name: 'Emitir cautela' }).click();
   await expect(page.getByText('Cautela emitida.')).toBeVisible();
+  await page.getByLabel('Buscar cautela').fill('HML-1');
+  await page.getByRole('button', { name: 'Devolver itens', exact: true }).click();
+  await expect(page.locator('#documento-cautela #devolver')).toBeVisible();
   await page.getByLabel('Quantidade', { exact: true }).fill('2');
   await page.getByLabel('Condição').selectOption('alterado');
   await page.getByLabel('Observação').fill('Avaria HML');

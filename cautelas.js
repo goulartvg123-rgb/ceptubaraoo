@@ -11,6 +11,14 @@ let administradorGeral = false;
 let consultaAdministrativa = new Set();
 const perda = el('registrar-perda');
 const seletorCautela = el('cautela-documento');
+const retorno = el('retorno');
+const ancoraRetorno = document.createComment('posição do painel de devolução');
+retorno.before(ancoraRetorno);
+let cautelaEmDevolucao;
+let pendenciasVisiveis = [];
+let podeDevolver = false;
+let historicoParticipantes = [];
+const hojeCautela = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Sao_Paulo' }).format(new Date());
 
 function texto(tag, valor) {
   const elemento = document.createElement(tag);
@@ -18,8 +26,10 @@ function texto(tag, valor) {
   return elemento;
 }
 
-function identidade(pessoa) {
-  return pessoa ? [pessoa.graduacao, pessoa.nome_completo, pessoa.funcao].filter(Boolean).join(' · ')
+function identidade(pessoa, nomeCompleto = false) {
+  return pessoa ? [pessoa.graduacao, pessoa.numero ? 'Nº ' + pessoa.numero : null,
+    nomeCompleto ? pessoa.nome_completo || pessoa.nome_guerra : pessoa.nome_guerra || pessoa.nome_completo,
+    pessoa.funcao].filter(Boolean).join(' · ')
     : 'Identificação histórica indisponível';
 }
 
@@ -53,12 +63,17 @@ function montarFicha(conteudo, documento) {
     cabecalho.append(imagem);
   }
   const detalhes = document.createElement('dl');
+  detalhes.className = 'dados-ficha-cautela';
   for (const [chave, valor] of [
     ['Finalidade', documento.finalidade], ['Destino ou local', ficha.destino],
     ['Responsável pelo material', identidade(documento.participantes?.recebedor)], ['OM ou seção', ficha.om_secao],
     ['Data da retirada', dataCivil(documento.data)], ['Previsão de devolução', dataCivil(ficha.previsao_devolucao)],
     ['Observações da emissão', ficha.observacao],
-  ]) detalhes.append(texto('dt', chave), texto('dd', valor || '—'));
+  ]) {
+    const campo = document.createElement('div');
+    campo.append(texto('dt', chave), texto('dd', valor || '—'));
+    detalhes.append(campo);
+  }
 
   const tabela = document.createElement('table');
   const linhaCabecalho = tabela.createTHead().insertRow();
@@ -83,7 +98,7 @@ function montarFicha(conteudo, documento) {
   for (const [chave, rotulo] of [['entregador','Conferi e entreguei'], ['recebedor','Recebi o material'],
     ['autorizador','Autorizado pelo administrador da equipagem']]) {
     const assinatura = document.createElement('div');
-    assinatura.append(texto('strong', rotulo), texto('p', identidade(documento.participantes?.[chave])));
+    assinatura.append(texto('strong', rotulo), texto('p', identidade(documento.participantes?.[chave], chave === 'autorizador')));
     assinaturas.append(assinatura);
   }
   conteudo.replaceChildren(cabecalho, detalhes, texto('h3', 'Relação do material'), relacao,
@@ -110,10 +125,11 @@ el('imprimir-cautela').addEventListener('click', () => {
   }
 });
 
-el('consultar-cautela').addEventListener('click', async event => {
-  const botao = event.currentTarget;
+async function abrirDocumentoCautela(id, iniciarDevolucao = false) {
+  const botao = el('consultar-cautela');
   const escopo = equipagem.value;
-  const id = seletorCautela.value;
+  seletorCautela.value = id;
+  fecharDevolucao();
   botao.disabled = true;
   try {
     const documento = await CEP.rpc('documento_cautela', { p_equipagem: escopo, p_id: id });
@@ -121,7 +137,21 @@ el('consultar-cautela').addEventListener('click', async event => {
     const conteudo = el('conteudo-cautela');
     montarFicha(conteudo, documento);
     el('documento-cautela').hidden = false;
-    el('documento-cautela').scrollIntoView({ block: 'start' });
+    const itens = documento.pendencias ?? [];
+    if (podeDevolver && itens.length) {
+      const acoes = document.createElement('div');
+      acoes.className = 'acoes-retorno-cautela';
+      acoes.append(texto('h3', 'Devolver item pendente'));
+      for (const item of itens) {
+        const acao = texto('button', 'Devolver ' + item.codigo + ' · ' + item.nome);
+        acao.type = 'button';
+        acao.addEventListener('click', () => abrirDevolucao(documento, item.id));
+        acoes.append(acao);
+      }
+      conteudo.append(acoes);
+    }
+    if (iniciarDevolucao && podeDevolver && itens.length) abrirDevolucao(documento);
+    else el('documento-cautela').scrollIntoView({ block: 'start' });
     if (consultaAdministrativa.has(escopo)) {
       const perdas = await CEP.rpc('consultar_perdas_cautela', { p_equipagem: escopo, p_cautela: id });
       if (equipagem.value === escopo && seletorCautela.value === id) mostrarPerdas(conteudo, perdas, escopo);
@@ -131,11 +161,15 @@ el('consultar-cautela').addEventListener('click', async event => {
   } finally {
     botao.disabled = false;
   }
+}
+el('consultar-cautela').addEventListener('click', () => abrirDocumentoCautela(seletorCautela.value));
+seletorCautela.addEventListener('change', () => {
+  fecharDevolucao();
+  el('documento-cautela').hidden = true;
 });
-seletorCautela.addEventListener('change', () => { el('documento-cautela').hidden = true; });
 
 function configurarItem() {
-  const item = pendencias.find(p => p.id === receberItem.value);
+  const item = pendenciasVisiveis.find(p => p.id === receberItem.value);
   devolver.elements.p_quantidade.max = Math.min(item?.pendente ?? 1, 2147483647);
 }
 
@@ -143,7 +177,69 @@ function atualizarCondicao() {
   devolver.elements.p_observacao.required = devolver.elements.p_condicao.value === 'alterado';
 }
 
+function selecionarPendencias(itens, selecionado) {
+  pendenciasVisiveis = itens;
+  receberItem.replaceChildren(...itens.map(p => new Option(
+    [p.codigo, p.nome, p.pendente + ' pendente(s)'].join(' · '), p.id)));
+  if (selecionado) receberItem.value = selecionado;
+  configurarItem();
+}
+
+function fecharDevolucao() {
+  cautelaEmDevolucao = undefined;
+  ancoraRetorno.after(retorno);
+  el('fechar-retorno-cautela').hidden = true;
+  el('status-retorno').textContent = podeDevolver && pendencias.length ? '' :
+    podeDevolver ? 'Nenhum item pendente de devolução.' : 'Vincule o perfil a um militar ativo para registrar devoluções.';
+  devolver.hidden = !podeDevolver || !pendencias.length;
+  selecionarPendencias(pendencias);
+}
+
+function abrirDevolucao(documento, selecionado) {
+  cautelaEmDevolucao = documento.id;
+  devolver.reset();
+  selecionarPendencias(documento.pendencias, selecionado);
+  atualizarCondicao();
+  el('status-retorno').textContent = 'Cautela ' + (documento.documento || documento.id);
+  el('fechar-retorno-cautela').hidden = false;
+  el('imprimir-cautela').before(retorno);
+  retorno.hidden = devolver.hidden = false;
+  devolver.elements.p_quantidade.focus();
+}
+el('fechar-retorno-cautela').addEventListener('click', fecharDevolucao);
+
+function filtrarCautelas() {
+  const busca = el('buscar-cautela').value.trim().toLocaleLowerCase('pt-BR');
+  const estado = el('filtrar-cautela').value;
+  const cards = [...el('cautelas-classificadas').querySelectorAll('[data-cautela]')];
+  let visiveis = 0;
+  for (const card of cards) {
+    card.hidden = !card.dataset.busca.includes(busca) ||
+      Boolean(estado) && estado !== card.dataset.situacao && estado !== card.dataset.prazo;
+    if (!card.hidden) visiveis++;
+  }
+  el('resultado-filtro-cautela').textContent = cards.length && !visiveis ? 'Nenhuma cautela corresponde aos filtros.' : '';
+  if (estado === 'encerrada' || busca) {
+    const historico = el('cautelas-classificadas').querySelector('details');
+    if (historico) historico.open = true;
+  }
+}
+el('buscar-cautela').addEventListener('input', filtrarCautelas);
+el('filtrar-cautela').addEventListener('change', filtrarCautelas);
+
+for (const papel of ['recebedor', 'entregador']) {
+  emitir.elements[papel + '_numero'].addEventListener('input', event => {
+    const numero = event.currentTarget.value.trim().toLowerCase();
+    const sugestoes = historicoParticipantes.filter(p => p.numero.trim().toLowerCase() === numero);
+    if (sugestoes.length !== 1) return;
+    emitir.elements[papel + '_graduacao'].value = sugestoes[0].graduacao;
+    emitir.elements[papel + '_nome_guerra'].value = sugestoes[0].nome_guerra;
+  });
+}
+
 async function carregar() {
+  const reabrir = cautelaEmDevolucao;
+  fecharDevolucao();
   equipagem.disabled = true;
   el('emissao').hidden = true;
   emitir.hidden = true;
@@ -155,6 +251,7 @@ async function carregar() {
   try {
     const dados = await CEP.rpc('preparar_cautelas', { p_equipagem: equipagem.value });
     pendencias = dados.pendencias;
+    podeDevolver = Boolean(dados.vinculado);
     const cautelas = dados.cautelas || [];
     seletorCautela.replaceChildren(...cautelas.map(opcaoCautela));
     const destaque = el('cautelas-classificadas');
@@ -173,16 +270,28 @@ async function carregar() {
         grupo.append(vazio);
       }
       for (const c of registros) {
-        const b = document.createElement('button');
+        const card = document.createElement('article');
+        const vencida = c.pendente > 0 && c.previsao && c.previsao < hojeCautela();
+        card.className = 'cartao-cautela';
+        card.dataset.cautela = c.id;
+        card.dataset.situacao = pendente ? c.situacao : 'encerrada';
+        card.dataset.prazo = vencida ? 'vencida' : '';
+        card.dataset.busca = [c.referencia,c.finalidade,c.recebedor].filter(Boolean).join(' ').toLocaleLowerCase('pt-BR');
+        const b = texto('button', 'Ver ficha');
         b.type = 'button';
         b.className = 'btn alt';
-        b.textContent = [c.finalidade, c.situacao === 'parcial' ? 'Devolução parcial' : c.situacao,
-          c.pendente > 0 ? c.pendente+' pendente(s)' : ''].filter(Boolean).join(' · ');
-        b.addEventListener('click',() => {
-          seletorCautela.value = c.id;
-          el('consultar-cautela').click();
-        });
-        grupo.append(b);
+        b.addEventListener('click', () => abrirDocumentoCautela(c.id));
+        card.append(texto('strong', [c.referencia,c.finalidade].filter(Boolean).join(' · ')),
+          texto('p', [vencida ? 'Vencida' : c.situacao === 'parcial' ? 'Devolução parcial' : pendente ? 'Aberta' : 'Encerrada',
+            c.recebedor,c.pendente > 0 ? c.pendente + ' un. pendentes' : '',
+            c.previsao ? 'Até ' + dataCivil(c.previsao) : ''].filter(Boolean).join(' · ')),b);
+        if (pendente && c.pendente > 0 && podeDevolver) {
+          const acao = texto('button', 'Devolver itens');
+          acao.type = 'button';
+          acao.addEventListener('click', () => abrirDocumentoCautela(c.id, true));
+          card.append(acao);
+        }
+        grupo.append(card);
       }
       destaque.append(grupo);
     }
@@ -192,17 +301,17 @@ async function carregar() {
     el('consultar-cautela').hidden = !cautelas.length;
     el('selecao-documento').hidden = !cautelas.length;
     el('lista-cautelas').hidden = false;
-    if (indicada && seletorCautela.value === indicada) el('consultar-cautela').click();
+    filtrarCautelas();
     perda.elements.p_item.replaceChildren(...pendencias.map(p => new Option(
       [p.codigo, p.nome, p.finalidade, p.pendente + ' pendente(s)'].join(' · '), p.id)));
     el('perdas').hidden = !administradas.has(equipagem.value) || !pendencias.length;
-    for (const campo of [emitir.elements.p_recebedor, emitir.elements.p_entregador]) {
-      campo.replaceChildren(new Option('Selecione', ''), ...dados.militares.map(m => new Option(m.nome, m.id)));
-    }
+    historicoParticipantes = dados.participantes_historico ?? [];
+    el('historico-participantes-cautela').replaceChildren(...historicoParticipantes.map(p =>
+      new Option(p.graduacao + ' · ' + p.nome_guerra, p.numero)));
     el('autorizador-cautela').textContent = dados.autorizador
-      ? 'Autorização · ' + identidade(dados.autorizador)
+      ? 'Autorização · ' + identidade(dados.autorizador, true)
       : 'A autorização é registrada com o militar vinculado à conta do administrador da equipagem.';
-    emitir.elements.p_previsao_devolucao.min = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Sao_Paulo' }).format(new Date());
+    emitir.elements.p_previsao_devolucao.min = hojeCautela();
     el('materiais').replaceChildren(...dados.materiais.map(m => {
       const rotulo = document.createElement('label');
       rotulo.dataset.busca = (m.codigo + ' ' + m.nome).toLocaleLowerCase('pt-BR');
@@ -219,24 +328,19 @@ async function carregar() {
     const motivoEmissao = !administradas.has(equipagem.value) ? 'A emissão é feita pelo administrador da equipagem.'
       : !dados.vinculado ? 'Vincule a conta de quem emite a um militar ativo antes de registrar uma cautela.'
       : !dados.pode_emitir ? 'A conta atual não pode emitir cautelas nesta equipagem.'
-      : !dados.militares.length ? 'Cadastre os militares que podem receber e entregar material nesta equipagem.'
       : !dados.materiais.length ? 'Nenhum material apto e livre está disponível para cautela.' : '';
     el('situacao-emissao').textContent = motivoEmissao;
     el('orientacao-emissao').hidden = !administradorGeral || !administradas.has(equipagem.value)
-      || (dados.vinculado && dados.militares.length > 0);
+      || dados.vinculado;
     emitir.hidden = !!motivoEmissao;
     el('buscar-material-cautela').value = '';
     filtrarItensCautela();
     el('emissao').hidden = false;
-    receberItem.replaceChildren(...pendencias.map(p => new Option(
-      [p.codigo, p.nome, p.finalidade, p.pendente + ' pendente(s)'].join(' · '), p.id
-    )));
-    configurarItem();
+    fecharDevolucao();
     atualizarCondicao();
-    devolver.hidden = !dados.vinculado || !pendencias.length;
     el('retorno').hidden = false;
-    el('status-retorno').textContent = !dados.vinculado ? 'Vincule o perfil a um militar ativo para registrar devoluções.'
-      : pendencias.length ? '' : 'Nenhum item pendente de devolução.';
+    const abrir = reabrir || indicada;
+    if (abrir && cautelas.some(c => c.id === abrir)) await abrirDocumentoCautela(abrir, Boolean(reabrir));
     statusCautelas.textContent = '';
   } catch (error) {
     statusCautelas.textContent = error.message;
@@ -265,6 +369,7 @@ el('materiais').addEventListener('input', filtrarItensCautela);
 function vincular(form, rpc, preparar, mensagem) {
   let id;
   form.addEventListener('input', () => { id = undefined; });
+  form.addEventListener('reset', () => { id = undefined; });
   equipagem.addEventListener('change', () => { id = undefined; form.reset(); });
   form.addEventListener('submit', async event => {
     event.preventDefault();
@@ -288,12 +393,20 @@ function vincular(form, rpc, preparar, mensagem) {
   });
 }
 
-vincular(emitir, 'emitir_cautela_documentada', dados => {
+vincular(emitir, 'emitir_cautela_com_participantes', dados => {
   const itens = [...el('materiais').querySelectorAll('input')].filter(campo => Number(campo.value) > 0)
     .map(campo => ({ material_id: campo.dataset.material, quantidade: Number(campo.value) }));
   if (!itens.length) {
     resultado.textContent = 'Informe a quantidade de pelo menos um material.';
     return null;
+  }
+  for (const papel of ['recebedor', 'entregador']) {
+    const pessoa = {};
+    for (const chave of ['numero','graduacao','nome_guerra']) {
+      pessoa[chave] = dados[papel + '_' + chave];
+      delete dados[papel + '_' + chave];
+    }
+    dados['p_' + papel] = pessoa;
   }
   return { ...dados, p_itens: itens };
 }, 'Cautela emitida.');
@@ -310,7 +423,7 @@ vincular(perda, 'registrar_perda_documentada', async dados => {
 
 receberItem.addEventListener('change', configurarItem);
 devolver.elements.p_condicao.addEventListener('change', atualizarCondicao);
-equipagem.addEventListener('change', () => { resultado.textContent = ''; carregar(); });
+equipagem.addEventListener('change', () => { resultado.textContent = ''; fecharDevolucao(); carregar(); });
 CEP.rpc('contexto_equipagens').then(({ geral, equipagens }) => {
   CEPVisual.contexto({ geral, equipagens });
   administradorGeral = geral === true;
