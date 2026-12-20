@@ -22,10 +22,15 @@ input,select,textarea{box-sizing:border-box;max-width:100%}
 input:not([type=checkbox]){font:inherit;padding:8px;border:1px solid #a4b7ad;border-radius:6px}
 summary{cursor:pointer;margin-block:8px;font-weight:600}
 [hidden]{display:none!important}
+@page ficha-cautela{size:A4;margin:12mm}
 @media print{
+  body.cep-operacional.imprimir-cautela{background:#fff}
   body.imprimir-cautela main > :not(#documento-cautela){display:none}
-  body.imprimir-cautela #documento-cautela{border:none;margin:0}
+  body.imprimir-cautela #documento-cautela{page:ficha-cautela;border:0;border-radius:0;margin:0;padding:0}
   body.imprimir-cautela #conteudo-cautela{color:#000;font:11pt/1.3 Georgia,serif}
+  body.imprimir-cautela #conteudo-cautela h3{break-after:avoid;margin-block:1rem .35rem}
+  body.imprimir-cautela #conteudo-cautela table{min-width:0}
+  body.imprimir-cautela #conteudo-cautela thead th{color:#000;background:#eee}
 }
 .formulario-cautela fieldset{border:1px solid #dce3dc;border-radius:.5rem;margin:0 0 1rem;min-width:0}
 #conteudo-cautela header{text-align:center;position:relative}
