@@ -18,10 +18,30 @@
 <label>Revisão do documento <input name="revisao" maxlength="80" required></label>
 <label>Arquivo JSON de procedimentos <input name="lote" type="file" accept=".json,application/json"></label>
 <p>O arquivo deve conter uma lista com material_id, periodicidade (M, T, S ou A), referencia e procedimento. O campo criterios é opcional.</p>
+<details>
+<summary>Preencher procedimentos manualmente</summary>
+<div id="procedimentos-manuais"></div>
+<button id="adicionar-procedimento-manual" type="button">Adicionar procedimento</button>
+<button id="validar-procedimentos-manuais" type="button">Prévia dos procedimentos manuais</button>
+</details>
 <button type="submit">Prévia da importação</button>
 <button id="carregar-lote-bailey" type="button" hidden>Carregar lote Bailey</button>
 <button id="registrar-versao-plano" type="button" disabled>Salvar versão em revisão</button>
 </form>
+<template id="linha-procedimento-manual">
+<fieldset>
+<legend>Procedimento</legend>
+<label>Componente <select data-campo="material_id"></select></label>
+<label>Periodicidade <select data-campo="periodicidade">
+<option value="M">Mensal</option><option value="T">Trimestral</option>
+<option value="S">Semestral</option><option value="A">Anual</option>
+</select></label>
+<label>Referência no documento <input data-campo="referencia"></label>
+<label>Procedimento <textarea data-campo="procedimento" rows="3"></textarea></label>
+<label>Critérios de inspeção ou recuperação <textarea data-campo="criterios" rows="2"></textarea></label>
+<button type="button">Remover procedimento</button>
+</fieldset>
+</template>
 <p id="status-versao-plano" role="status"></p>
 <div id="previa-versao-plano"></div>
 <h3>Versões documentais</h3>

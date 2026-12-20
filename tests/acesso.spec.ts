@@ -375,7 +375,7 @@ test('manutenção abre o ano do link e identifica calendário vazio', async ({ 
   await page.goto('./preventiva.html?ano=2027#metas');
   await expect(page.getByLabel('Ano', { exact: true })).toHaveValue('2027');
   await expect(page.getByRole('status').filter({ hasText: 'O banco ativo não tem registros' })).toContainText('2027');
-  await expect(page.getByRole('heading', { name: 'Metas por componente' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Metas da agenda preventiva' })).toBeVisible();
 });
 
 test('calendário mensal destaca meta e saldo por componente', async ({ page }) => {
@@ -1041,17 +1041,32 @@ test('calendário do Plano Dinâmico mostra execução vigente e alterna periodi
     const mensal = dados.p_periodicidade === 'M';
     return route.fulfill({ json: {
       mesesEncerrados: 1,
-      componentes: [{ id: 'componente-hml', codigo: 'HML', nome: 'Painel', meta: mensal ? 300 : null }],
+      componentes: [{ id: 'componente-hml', codigo: 'HML', nome: 'Painel', meta: mensal ? 300 : 30 }],
       lancamentos: mensal ? [{
         id: 'revisao-hml', equipagem: equipagem.id, componente: 'componente-hml', periodicidade: 'M',
         dataExecucao: '2027-01-08', quantidade: 15,
-      }] : [],
+      }] : [{
+        id: 'intervencao-hml', equipagem: equipagem.id, componente: 'componente-hml', periodicidade: 'T',
+        dataExecucao: '2027-01-09', quantidade: 30,
+      }],
+      resultados: mensal ? [] : [{ componente: 'componente-hml', dataExecucao: '2027-01-09',
+        submetidas: 30, recuperadas: 20 }],
     } });
   });
   await simularSessao(page, 'operador');
   await page.goto('./preventiva.html?ano=2027');
   const plano = page.locator('#plano-dinamico');
   await expect(plano.getByRole('heading', { name: 'Plano Dinâmico · Mensal' })).toBeVisible();
+  for (const [width, height] of [[1440, 900], [800, 1333], [390, 844]]) {
+    await page.setViewportSize({ width, height });
+    const grade = await page.locator('#grade-preventiva').boundingBox();
+    const filtros = await page.getByRole('region', { name: 'Filtros de manutenção' }).boundingBox();
+    expect(grade).not.toBeNull();
+    expect(filtros).not.toBeNull();
+    expect(grade!.y + 90).toBeLessThan(height);
+    expect(filtros!.height).toBeLessThan(240);
+    await expect(page.getByLabel('Mês', { exact: true })).toBeVisible();
+  }
   await expect(plano.getByRole('cell', { name: '25 / 15', exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Metas e execução por mês' })).toBeVisible();
   await expect(page.locator('.grafico-manutencao').getByText('Cota 25 · Executado 15 · Saldo 10')).toBeVisible();
@@ -1065,6 +1080,10 @@ test('calendário do Plano Dinâmico mostra execução vigente e alterna periodi
   await page.getByLabel('Periodicidade do plano').selectOption('T');
   await expect(plano.getByRole('heading', { name: 'Plano Dinâmico · Trimestral' })).toBeVisible();
   await expect(plano.getByText('15', { exact: true })).toHaveCount(0);
+  await page.getByLabel('Mês', { exact: true }).selectOption('');
+  await page.getByRole('link', { name: 'Execuções', exact: true }).click();
+  const resultado = page.getByRole('row', { name: /HML · Painel 30 30 100% 30 20 66,67%/ });
+  await expect(resultado).toBeVisible();
 });
 
 test('consulta do próximo exercício projeta as cotas mensais sem inicializar metas', async ({ page }) => {
@@ -1269,6 +1288,51 @@ test('administração valida lote, salva revisão e ativa após confirmação', 
   page.once('dialog', dialog => dialog.accept());
   await page.getByRole('button', { name: 'Ativar revisão' }).click();
   await expect(page.getByText('HML · 1 · Vigente')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Abrir documento desta versão' }))
+    .toHaveAttribute('href', /equipagem=equipagem-bailey&registro=pdf-hml$/);
+});
+
+test('administrador prepara uma versão manual com procedimento e referência', async ({ page }) => {
+  const linha = { material_id: 'painel', periodicidade: 'T', referencia: 'p. 7',
+    procedimento: 'Procedimento fictício HML', criterios: 'Critério fictício HML' };
+  await page.route(base + '/rest/v1/rpc/listar_solicitacoes_administracao', r => r.fulfill({ json: [] }));
+  await page.route(base + '/rest/v1/rpc/consultar_acervo', r => r.fulfill({
+    json: [{ id: 'pdf-hml', titulo: 'PDF HML', tipo: 'manual', referencia: 'HML' }],
+  }));
+  await page.route(base + '/rest/v1/rpc/listar_versoes_procedimentos_plano', r => r.fulfill({ json: [] }));
+  await page.route(base + '/rest/v1/rpc/consultar_preventiva', r => r.fulfill({
+    json: { materiais: [{ id: 'painel', codigo: 'HML', nome: 'Painel' }] },
+  }));
+  await page.route(base + '/rest/v1/rpc/validar_importacao_procedimentos_plano', r => {
+    expect(r.request().postDataJSON()).toEqual({ p_equipagem: equipagem.id, p_itens: [linha] });
+    return r.fulfill({ json: [] });
+  });
+  await page.route(base + '/rest/v1/rpc/registrar_versao_procedimentos_plano', r => {
+    expect(r.request().postDataJSON()).toMatchObject({ p_equipagem: equipagem.id, p_acervo: 'pdf-hml', p_itens: [linha] });
+    return r.fulfill({ json: 'versao-hml' });
+  });
+  await simularSessao(page, 'administrador');
+  await page.goto('./administracao.html');
+  await page.getByText('Documentos e procedimentos de manutenção', { exact: true }).click();
+  await page.getByLabel('PDF oficial do acervo').selectOption('pdf-hml');
+  await page.getByLabel('Código do documento').fill('HML');
+  await page.getByLabel('Revisão do documento').fill('1');
+  await page.getByText('Preencher procedimentos manualmente').click();
+  await page.getByRole('button', { name: 'Adicionar procedimento' }).click();
+  await page.getByRole('combobox', { name: 'Componente', exact: true }).selectOption('painel');
+  await page.getByRole('combobox', { name: 'Periodicidade', exact: true }).selectOption('T');
+  await page.getByLabel('Referência no documento').fill(linha.referencia);
+  await page.getByLabel('Procedimento', { exact: true }).fill(linha.procedimento);
+  await page.getByLabel('Critérios de inspeção ou recuperação').fill(linha.criterios);
+  await page.getByRole('button', { name: 'Prévia dos procedimentos manuais' }).click();
+  const salvar = page.getByRole('button', { name: 'Salvar versão em revisão' });
+  await expect(salvar).toBeEnabled();
+  await page.getByLabel('Procedimento', { exact: true }).fill('Alteração em teste');
+  await expect(salvar).toBeDisabled();
+  await page.getByLabel('Procedimento', { exact: true }).fill(linha.procedimento);
+  await page.getByRole('button', { name: 'Prévia dos procedimentos manuais' }).click();
+  await salvar.click();
+  await expect(page.getByRole('status').filter({ hasText: 'Versão salva em revisão' })).toBeVisible();
 });
 
 test('rotina do plano envia o vínculo da versão técnica escolhida', async ({ page }) => {

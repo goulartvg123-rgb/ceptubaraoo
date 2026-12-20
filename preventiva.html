@@ -3,17 +3,17 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Manutenção preventiva · CEP Tubarão</title><link rel="stylesheet" href="./conta.css"><link rel="stylesheet" href="./visual-operacional.css">
 <script src="./sessao.js" defer></script><script src="./visual-operacional.js" defer></script><script src="./navegacao-piloto.js" defer></script><script src="./preventiva.js" defer></script>
-</head><body><main>
+</head><body class="pagina-manutencao"><main>
 <nav class="navegacao-piloto" aria-label="Módulos" data-navegacao-piloto><a href="./index.html">Página principal</a></nav>
 <h1>Manutenção preventiva e corretiva</h1>
 <p id="status" role="status"></p>
-<section id="filtros" hidden>
+<section id="filtros" class="filtros-preventiva" aria-label="Filtros de manutenção" hidden>
 <label>Equipagem <select id="equipagem"></select></label>
 <label>Ano <input id="ano" type="number" min="1900" max="2200"></label>
-<label for="mes">Mês</label> <select id="mes"><option value="">Ano inteiro</option></select>
-<label for="periodicidade-plano">Periodicidade do plano</label> <select id="periodicidade-plano">
+<div><label for="mes">Mês</label> <select id="mes"><option value="">Ano inteiro</option></select></div>
+<div><label for="periodicidade-plano">Periodicidade do plano</label> <select id="periodicidade-plano">
 <option value="M">Mensal</option><option value="T">Trimestral</option><option value="S">Semestral</option><option value="A">Anual</option>
-</select>
+</select></div>
 </section>
 <nav id="abas-preventiva" class="navegacao-piloto" aria-label="Abas de manutenção" hidden>
 <a href="#calendario">Calendário</a>

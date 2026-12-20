@@ -73,6 +73,7 @@ export function apurarExercicio(chave, meta, lancamentos, mesesEncerrados, cotas
         anteriores += execucao[mes];
       }
     }
+    if (meta > 0 && total >= meta) cotas.fill(0, mesesEncerrados + 1);
   }
   return {
     meta, executado: total, ...resumo, cotasOriginais,

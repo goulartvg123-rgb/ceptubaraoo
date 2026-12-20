@@ -46,6 +46,14 @@ body.cep-operacional{background:var(--canvas);color:var(--ink);line-height:1.5}
  .cep-operacional .layout > main{max-width:none;padding:0}
 }
 .cep-operacional #lateral #menu-conta{display:grid;gap:.15rem;margin:0}
+.filtros-preventiva{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.5rem 1rem}
+.filtros-preventiva label{margin:0;min-width:0}
+.filtros-preventiva :is(input,select){display:block;width:100%;margin-top:.25rem}
+@media(max-width:760px){
+  .filtros-preventiva{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .cep-operacional.pagina-manutencao [data-navegacao-piloto]{display:none}
+}
+.filtros-preventiva label:first-child{overflow-wrap:anywhere}
 .cep-operacional #lateral #menu-conta a{text-decoration:none;font-size:.88rem;min-height:2.35rem}
 .cep-operacional #lateral #menu-conta a:hover{background:#526744}
 .cep-operacional #lateral #menu-conta button{justify-self:start}

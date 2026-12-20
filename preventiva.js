@@ -10,6 +10,7 @@ const areaPlano = el('plano-dinamico');
 let planoDinamico;
 let emProjecao = false;
 let registrosPlano = [];
+let resultadosPlano;
 let mensagemPlano;
 const form = el('form-preventiva');
 const painelRegistro = el('registro');
@@ -240,6 +241,27 @@ function render() {
       [data(r.dataExecucao), nomesPlano.get(r.componente), r.quantidade])),
   tabela('Execuções da agenda preventiva', ['Data', 'Componente', 'Periodicidade', 'Quantidade', 'Observação'],
     selecionar(execucoes, 'data').map(r => [data(r.data), componente(r), periodicidades[r.periodicidade], r.quantidade, r.observacao])));
+  if (resultadosPlano && planoDinamico) {
+    const totais = new Map();
+    for (const resultado of selecionar(resultadosPlano, 'dataExecucao')) {
+      const total = totais.get(resultado.componente) ?? { submetidas: 0, recuperadas: 0 };
+      total.submetidas += resultado.submetidas;
+      total.recuperadas += resultado.recuperadas;
+      totais.set(resultado.componente, total);
+    }
+    const percent = new Intl.NumberFormat('pt-BR', { style: 'percent', maximumFractionDigits: 2 });
+    const indiceMes = mes.value ? Number(mes.value) - 1 : undefined;
+    el('execucoes').prepend(tabela('Cumprimento e recuperação por componente',
+      ['Componente', 'Meta ou cota', 'Executado', 'Cumprimento', 'Intervenções com resultado', 'Recuperadas', 'Recuperação'],
+      planoDinamico.map(c => {
+        const selecionado = indiceMes === undefined ? null : c.meses[indiceMes];
+        const meta = selecionado ? selecionado.cota : c.meta;
+        const executado = selecionado ? selecionado.executado : c.executado;
+        const total = totais.get(c.id);
+        return [componente(c), meta, executado, meta > 0 ? percent.format(Math.min(1, executado / meta)) : null,
+          total?.submetidas, total?.recuperadas, total?.submetidas ? percent.format(total.recuperadas / total.submetidas) : null];
+      })));
+  }
   mostrarAba();
 }
 
@@ -497,6 +519,7 @@ async function carregarPlanoDinamico() {
   planoDinamico = null;
   emProjecao = false;
   registrosPlano = [];
+  resultadosPlano = undefined;
   mensagemPlano = 'Consultando o Plano Dinâmico…';
   inicializarCobertura.hidden = true;
   arquivarExercicio.hidden = true;
@@ -528,6 +551,7 @@ async function carregarPlanoDinamico() {
     planoDinamico = motor.apurarCalendario(dadosCalendario, equipagem, periodicidade, exercicio);
     emProjecao = dadosCalendario !== dados;
     registrosPlano = dados.lancamentos;
+    resultadosPlano = dados.resultados;
     inicializarCobertura.hidden = !dados.podeInicializar || !planoDinamico.some(c => c.meta === null);
     arquivarExercicio.hidden = !dadosAno?.administracao || dados.mesesEncerrados !== 12 ||
       !planoDinamico.some(c => c.meta !== null && !c.fechamento);
@@ -584,6 +608,7 @@ async function carregar() {
   arquivarExercicio.hidden = true;
   planoDinamico = null;
   registrosPlano = [];
+  resultadosPlano = undefined;
   mensagemPlano = undefined;
   statusPreventiva.textContent = 'Consultando a programação…';
   try {

@@ -80,3 +80,19 @@ test('T30: descarga preserva a execução e ajusta somente a cota do mês aberto
   assert.deepEqual(resultado.meses.slice(0, 9), anterior.meses.slice(0, 9));
   assert.deepEqual(resultado.meses.slice(9).map(m => m.cota), [35, 35, 35]);
 });
+
+test('T02: outubro aberto zera só as cotas futuras da chave concluída', () => {
+  const registros = [
+    registro('painel-out', '2026-10-01', 300),
+    registro('travessa-out', '2026-10-01', 9, { componente: 'travessa' }),
+  ];
+  const inicial = apurarExercicio(chave, 300, [], 9);
+  const outubro = apurarExercicio(chave, 300, registros, 9);
+  assert.equal(outubro.saldo, 0);
+  assert.deepEqual(outubro.meses.slice(0, 9), inicial.meses.slice(0, 9));
+  assert.deepEqual(outubro.cotasOriginais, inicial.cotasOriginais);
+  assert.equal(outubro.meses[9].executado, 300);
+  assert.deepEqual(outubro.meses.slice(10).map(m => m.cota), [0, 0]);
+  const travessa = apurarExercicio({ ...chave, componente: 'travessa' }, 300, registros, 9);
+  assert.ok(travessa.meses.slice(10).every(m => m.cota > 0));
+});

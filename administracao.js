@@ -301,6 +301,9 @@ function configurarProcedimentosPlano(equipagens) {
   const lista = el('versoes-do-plano');
   const salvar = el('registrar-versao-plano');
   const carregarBailey = el('carregar-lote-bailey');
+  const manuais = el('procedimentos-manuais');
+  const adicionarManual = el('adicionar-procedimento-manual');
+  const validarManuais = el('validar-procedimentos-manuais');
   let validado;
   let consulta = 0;
   let revisaoPrevia = 0;
@@ -335,6 +338,10 @@ function configurarProcedimentosPlano(equipagens) {
       for (const versao of versoes) {
         const estados = { em_revisao: 'Em revisão', vigente: 'Vigente', substituida: 'Substituída' };
         const linha = item(versao.documento + ' · ' + versao.revisao + ' · ' + estados[versao.estado]);
+        const origem = document.createElement('a');
+        origem.href = './acervo.html?' + new URLSearchParams({ equipagem: escopo, registro: versao.acervo_id });
+        origem.textContent = 'Abrir documento desta versão';
+        linha.append(' · ', origem);
         const detalhes = document.createElement('details');
         const resumo = document.createElement('summary');
         resumo.textContent = 'Revisar procedimentos';
@@ -378,6 +385,7 @@ function configurarProcedimentosPlano(equipagens) {
 
   async function trocarEquipagem() {
     limparPrevia();
+    manuais.replaceChildren();
     const escopo = equipagem.value;
     carregarBailey.hidden = !permitidas.some(e => e.id === escopo && e.codigo === 'bailey');
     acervo.replaceChildren(new Option('Selecione', ''));
@@ -396,6 +404,36 @@ function configurarProcedimentosPlano(equipagens) {
   painel.addEventListener('toggle', () => { if (painel.open && !acervo.options.length) trocarEquipagem(); });
   equipagem.addEventListener('change', trocarEquipagem);
   form.addEventListener('input', limparPrevia);
+  adicionarManual.addEventListener('click', async () => {
+    const escopo = equipagem.value;
+    adicionarManual.disabled = true;
+    try {
+      const { materiais } = await CEP.rpc('consultar_preventiva', {
+        p_equipagem: escopo, p_ano: new Date().getFullYear(),
+      });
+      if (escopo !== equipagem.value) return;
+      const linha = el('linha-procedimento-manual').content.firstElementChild.cloneNode(true);
+      linha.querySelector('select').append(new Option('Selecione', ''),
+        ...materiais.map(m => new Option(m.codigo + ' · ' + m.nome, m.id)));
+      linha.querySelector('button').addEventListener('click', () => {
+        linha.remove();
+        limparPrevia();
+      });
+      manuais.append(linha);
+      limparPrevia();
+      linha.querySelector('select').focus();
+    } catch (erro) {
+      if (escopo === equipagem.value) status.textContent = erro.message;
+    } finally {
+      adicionarManual.disabled = false;
+    }
+  });
+  validarManuais.addEventListener('click', async () => {
+    if (!form.reportValidity()) return;
+    await validarPrevia(validarManuais, () => [...manuais.children].map(linha =>
+      Object.fromEntries([...linha.querySelectorAll('[data-campo]')].map(campo =>
+        [campo.dataset.campo, campo.value.trim()]))));
+  });
   form.addEventListener('submit', async evento => {
     evento.preventDefault();
     const arquivo = lote.files[0];
