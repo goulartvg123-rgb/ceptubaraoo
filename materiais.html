@@ -42,11 +42,11 @@
 </div>
 
 <p id="aviso-presumido" hidden>Itens com saldo de origem presumida entram no uso do sistema pela carga documental. As quantidades exibidas incluem esse saldo e as alterações registradas. A conferência de quantidade não valida a condição de uso.</p>
-<div class="filters" aria-label="Filtros dos materiais"><label>Buscar material <input id="buscar-material" type="search" placeholder="Código ou nome"></label><label>Modelo do material <select id="filtrar-modelo"><option value="">Todos</option></select></label><label>Condição <select id="filtrar-condicao"><option value="">Todas</option><option value="apto">Apto livre</option><option value="cautelado">Cautelado</option><option value="avaliacao">Em avaliação</option><option value="manutencao">Em manutenção</option><option value="inservivel">Inservível</option><option value="perdido">Perdido</option></select></label></div>
+<div class="filters" aria-label="Filtros dos materiais"><label>Buscar material <input id="buscar-material" type="search" placeholder="Código ou nome"></label><label>Modelo do material <select id="filtrar-modelo"><option value="">Todos</option></select></label><label>Condição <select id="filtrar-condicao"><option value="">Todas</option><option value="apto">Apto livre</option><option value="apto_separado">Apto separado</option><option value="cautelado">Cautelado</option><option value="avaliacao">Em avaliação</option><option value="manutencao">Em manutenção</option><option value="inservivel">Inservível</option><option value="perdido">Perdido</option></select></label></div>
 <p id="status-filtro-material" role="status"></p>
 <p class="orientacao-tabela">Em telas estreitas, deslize ou use as setas para ver todas as condições.</p>
 <div class="table-scroll" tabindex="0" role="region" aria-label="Saldos de materiais por condição"><table>
-<thead><tr><th>Código</th><th>Material</th><th>Modelo</th><th>Carga oficial</th><th>Físico no sistema</th><th>Apto livre no sistema</th><th>Cautelado</th><th>Em avaliação</th><th>Em manutenção</th><th>Inservível</th><th>Perdido</th></tr></thead>
+<thead><tr><th>Código</th><th>Material</th><th>Modelo</th><th>Carga oficial</th><th>Físico no sistema</th><th>Apto livre no sistema</th><th>Apto separado</th><th>Cautelado</th><th>Em avaliação</th><th>Em manutenção</th><th>Inservível</th><th>Perdido</th></tr></thead>
 <tbody id="materiais"></tbody>
 </table></div>
 <form id="form-conferencia" hidden>

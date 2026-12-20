@@ -34,6 +34,9 @@ begin
   assert not has_table_privilege('authenticated','gestao.evidencias_plano_dinamico','SELECT');
   assert not has_table_privilege('authenticated','gestao.decisoes_exclusao_plano_dinamico','INSERT');
   assert not has_function_privilege('anon','public.consultar_evidencia_plano_dinamico(uuid,uuid)','EXECUTE');
+  insert into gestao.material_carga(material_id,quantidade_anterior,quantidade_nova,tipo,documento,justificativa,ator,registrado_em)
+    values(componente,0,300,'inicial','HML carga inicial','HML',oper,
+      execucao::timestamp at time zone 'America/Sao_Paulo');
   set local role authenticated;
   perform set_config('request.jwt.claims',jsonb_build_object('sub',visitante)::text,true);
   begin

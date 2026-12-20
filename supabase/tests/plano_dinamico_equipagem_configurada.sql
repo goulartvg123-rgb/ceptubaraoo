@@ -18,6 +18,9 @@ begin
     values(componente,equipagem,'HML-PDM','Componente de ensaio');
   insert into gestao.permissoes(equipagem_id,usuario_id,papel)
     values(equipagem,operador,'operador');
+  insert into gestao.material_carga(material_id,quantidade_anterior,quantidade_nova,tipo,documento,justificativa,ator,registrado_em)
+    values(componente,0,300,'inicial','HML carga inicial','HML',operador,
+      dia::timestamp at time zone 'America/Sao_Paulo');
   set local role authenticated;
   perform set_config('request.jwt.claims',jsonb_build_object('sub',operador)::text,true);
   assert public.registrar_rotina_plano_dinamico(equipagem,lancamento,componente,'M','inspecao',dia,1)=lancamento;

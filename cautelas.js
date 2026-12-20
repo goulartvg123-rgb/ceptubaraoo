@@ -5,6 +5,10 @@ const devolver = el('devolver');
 const receberItem = devolver.elements.p_item;
 const statusCautelas = el('status');
 const resultado = el('resultado');
+const painelDemanda = el('demanda-apta');
+const formDemanda = el('movimentar-demanda-apta');
+let materiaisDemanda = [];
+let consultaDemanda = 0;
 let pendencias = [];
 let administradas = new Set();
 let administradorGeral = false;
@@ -238,6 +242,7 @@ for (const papel of ['recebedor', 'entregador']) {
 }
 
 async function carregar() {
+  if (painelDemanda.open) carregarDemanda();
   const reabrir = cautelaEmDevolucao;
   fecharDevolucao();
   equipagem.disabled = true;
@@ -366,6 +371,40 @@ function filtrarItensCautela() {
 el('buscar-material-cautela').addEventListener('input', filtrarItensCautela);
 el('materiais').addEventListener('input', filtrarItensCautela);
 
+function atualizarSaldoDemanda() {
+  const { p_material, p_periodicidade, p_acao, p_quantidade } = formDemanda.elements;
+  const material = materiaisDemanda.find(item => item.id === p_material.value);
+  const separados = material?.[p_periodicidade.value] ?? 0;
+  const livres = material?.livre ?? 0;
+  el('saldo-demanda-apta').textContent = livres + ' livres · ' + separados + ' separados nesta periodicidade';
+  p_quantidade.max = p_acao.value === 'liberar' ? separados : livres;
+}
+
+async function carregarDemanda() {
+  const requisicao = ++consultaDemanda;
+  const escopo = equipagem.value;
+  const status = el('status-demanda-apta');
+  const seletor = formDemanda.elements.p_material;
+  formDemanda.hidden = true;
+  status.textContent = 'Consultando a demanda física…';
+  try {
+    const materiais = await CEP.rpc('consultar_demanda_apta_plano', { p_equipagem: escopo });
+    if (requisicao !== consultaDemanda || escopo !== equipagem.value) return;
+    const anterior = seletor.value;
+    materiaisDemanda = materiais.filter(m => m.livre > 0 || m.T > 0 || m.S > 0 || m.A > 0);
+    seletor.replaceChildren(...materiaisDemanda.map(m => new Option(m.codigo + ' · ' + m.nome, m.id)));
+    if (materiaisDemanda.some(m => m.id === anterior)) seletor.value = anterior;
+    atualizarSaldoDemanda();
+    formDemanda.hidden = !materiaisDemanda.length;
+    status.textContent = materiaisDemanda.length ? '' : 'Nenhum componente apto disponível ou separado.';
+  } catch (erro) {
+    if (requisicao === consultaDemanda && escopo === equipagem.value) status.textContent = erro.message;
+  }
+}
+
+painelDemanda.addEventListener('toggle', () => { if (painelDemanda.open) carregarDemanda(); });
+formDemanda.addEventListener('change', atualizarSaldoDemanda);
+
 function vincular(form, rpc, preparar, mensagem) {
   let id;
   form.addEventListener('input', () => { id = undefined; });
@@ -392,6 +431,10 @@ function vincular(form, rpc, preparar, mensagem) {
     }
   });
 }
+
+vincular(formDemanda, 'movimentar_demanda_apta_plano', dados => (
+  { ...dados, p_quantidade: Number(dados.p_quantidade) }
+), 'Movimento registrado e saldo da cautela atualizado.');
 
 vincular(emitir, 'emitir_cautela_com_participantes', dados => {
   const itens = [...el('materiais').querySelectorAll('input')].filter(campo => Number(campo.value) > 0)
@@ -438,6 +481,7 @@ CEP.rpc('contexto_equipagens').then(({ geral, equipagens }) => {
   CEPNavegacao.equipagem(equipagem);
   CEPNavegacao.mostrar(equipagem);
   el('escopo').hidden = false;
+  painelDemanda.hidden = false;
   return carregar();
 }).catch(error => { statusCautelas.textContent = error.message; });
 

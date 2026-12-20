@@ -39,6 +39,9 @@ begin
   itens := jsonb_build_array(jsonb_build_object('material_id',componente,'periodicidade','M',
     'referencia','p. 1','procedimento','Texto fictício para teste'));
 
+  insert into gestao.material_carga(material_id,quantidade_anterior,quantidade_nova,tipo,documento,justificativa,ator,registrado_em)
+    values(componente,0,300,'inicial','HML carga inicial','HML',admin,
+      dia::timestamp at time zone 'America/Sao_Paulo');
   set local role authenticated;
   perform set_config('request.jwt.claims',jsonb_build_object('sub',admin)::text,true);
   assert public.validar_importacao_procedimentos_plano(eq,itens)='[]'::jsonb;

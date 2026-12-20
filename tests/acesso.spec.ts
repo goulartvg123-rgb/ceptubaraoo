@@ -412,6 +412,34 @@ test('acervo diferencia conhecimento prático e gera QR sem incluir o conteúdo'
   await expect(page.getByRole('img', { name: /QR Code/ })).toHaveAttribute('src', /^data:image\/gif;base64,/);
 });
 
+test('operador libera parte da demanda apta na tela de cautelas', async ({ page }) => {
+  let livre = 70;
+  let separado = 30;
+  await page.route(base + '/rest/v1/rpc/preparar_cautelas', r => r.fulfill({
+    json: { vinculado: true, pode_emitir: false, materiais: [], pendencias: [], cautelas: [] },
+  }));
+  await page.route(base + '/rest/v1/rpc/consultar_demanda_apta_plano', r => r.fulfill({
+    json: [{ id: 'painel-hml', codigo: 'HML', nome: 'Painel', livre, T: separado, S: 0, A: 0 }],
+  }));
+  await page.route(base + '/rest/v1/rpc/movimentar_demanda_apta_plano', r => {
+    expect(r.request().postDataJSON()).toMatchObject({
+      p_material: 'painel-hml', p_periodicidade: 'T', p_acao: 'liberar',
+      p_quantidade: 10, p_justificativa: 'HML', p_equipagem: equipagem.id,
+    });
+    livre += 10;
+    separado -= 10;
+    return r.fulfill({ json: 'mov-hml' });
+  });
+  await simularSessao(page, 'operador');
+  await page.getByRole('link', { name: 'Cautelas e devoluções' }).click();
+  await page.getByText('Material apto separado para manutenção', { exact: true }).click();
+  await expect(page.getByText('70 livres · 30 separados nesta periodicidade')).toBeVisible();
+  await page.getByLabel('Quantidade a movimentar').fill('10');
+  await page.getByLabel('Justificativa do movimento').fill('HML');
+  await page.getByRole('button', { name: 'Registrar movimento' }).click();
+  await expect(page.getByText('80 livres · 20 separados nesta periodicidade')).toBeVisible();
+});
+
 test('administrador baixa o DIEx pela cautela', async ({ page }) => {
   await page.route(base + '/rest/v1/rpc/preparar_cautelas', route => route.fulfill({
     json: { vinculado: true, pode_emitir: false, militares: [], materiais: [], pendencias: [],

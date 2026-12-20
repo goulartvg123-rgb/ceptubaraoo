@@ -24,6 +24,9 @@ begin
   insert into gestao.metas_anuais_plano_dinamico(material_id,periodicidade,exercicio,meta)
     values(componente,'T',2026,30);
 
+  insert into gestao.material_carga(material_id,quantidade_anterior,quantidade_nova,tipo,documento,justificativa,ator,registrado_em)
+    values(componente,0,300,'inicial','HML carga inicial','HML',operador,
+      dia::timestamp at time zone 'America/Sao_Paulo');
   set local role authenticated;
   perform set_config('request.jwt.claims',jsonb_build_object('sub',operador)::text,true);
   assert public.registrar_intervencao_plano_dinamico(equipagem,original,componente,'T',dia,30,

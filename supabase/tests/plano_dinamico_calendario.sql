@@ -20,6 +20,9 @@ begin
   insert into gestao.permissoes(equipagem_id,usuario_id,papel) values(eq,operador,'operador');
   insert into gestao.materiais(id,equipagem_id,codigo,nome) values(componente,eq,'HML-'||componente,'Calendário fictício');
   insert into gestao.metas_anuais_plano_dinamico values(componente,'M',ano,300,null);
+  insert into gestao.material_carga(material_id,quantidade_anterior,quantidade_nova,tipo,documento,justificativa,ator,registrado_em)
+    values(componente,0,300,'inicial','HML carga inicial','HML',operador,
+      dia::timestamp at time zone 'America/Sao_Paulo');
   set local role authenticated;
   perform set_config('request.jwt.claims',jsonb_build_object('sub',operador)::text,true);
   perform public.registrar_rotina_plano_dinamico(eq,original,componente,'M','inspecao',dia,50);

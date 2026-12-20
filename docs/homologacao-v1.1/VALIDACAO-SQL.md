@@ -15,3 +15,18 @@ O ensaio foi repetido em uma reconstrução local do catálogo de `gestao` obtid
 - As duas migrações e nove suítes SQL foram executadas com sucesso. Na suíte de incorporação e descarga, a revisão registrada no Git falhou porque faltava a carga inicial de 300 na preparação do teste. A variante local já existente, que inclui essa carga e ordena os eventos, passou. A variante local foi preservada separadamente.
 - Também passaram 21 testes unitários e quatro testes selecionados no Chromium.
 - Permanecem em aberto a integração física entre manutenção e cautela, os ensaios concorrentes com sessões independentes, os limites históricos incompletos, a validação documental da Portada e o aceite da ficha física. A candidata permanece sem publicação.
+
+## Integração física e concorrência
+
+As migrações `20261220131000` e `20261220131100` foram ensaiadas em PostgreSQL 17.12 nativo, em uma reconstrução isolada do catálogo com dados fictícios. O teste de concorrência usa dois processos `psql` com contas distintas e confirma a espera por bloqueio em `pg_stat_activity`.
+
+| Cenário | Evidência desta rodada |
+|---|---|
+| T07 | 100 peças físicas e 100 em carga. Separação de 30 deixa 70 livres. Cautela de 80 é recusada. Operador libera 10 da demanda trimestral e a emissão de 80 passa. Permanecem 20 separadas, com zero lançamento de manutenção fictício. Reenvio não duplica a separação. |
+| T24 | Uma sessão separa 80 de 100 peças e mantém a transação aberta. Uma sessão administrativa tenta cautelar 80 e espera pelo lock. Após o commit da primeira, a segunda falha com insuficiência de saldo. Permanecem 20 livres e 80 separados, sem cautela parcial. |
+| T34 | Carga histórica de 300, depois ampliada para 340. Um lançamento retroativo de 301 é recusado. Lançamentos legítimos distintos de 300 na mesma chave são aceitos; o limite se aplica por lançamento. |
+| Interface | Operador consegue liberar parte da demanda pela tela de cautelas e ver o novo saldo. O teste Chromium usa respostas simuladas. |
+
+O limite histórico usa a carga oficial registrada até o fim da data de execução, no horário de Brasília. Se não houver carga comprovada na data, a nova gravação é rejeitada. Registros existentes são preservados para consulta.
+
+Ainda estão em aberto o vínculo da descautela com inspeção e reativação (T04/T05), a baixa da demanda por recuperação e a decisão de inservibilidade (T08/T09/T15), o teto da demanda trimestral total (T35) e o reprocessamento e detecção de conflitos físicos retroativos (T43). A demanda apta separada nesta etapa é só uma parcela da demanda total. A candidata segue sem migração no Supabase compartilhado ou publicação.
