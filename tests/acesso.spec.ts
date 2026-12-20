@@ -31,7 +31,7 @@ test('Administrador Geral entra no painel principal e acessa a gestão pelo menu
   });
   await simularSessao(page, 'visitante', true);
   await expect(page.getByRole('link', { name: 'Gerar QR de identificação' })).toBeHidden();
-  await page.getByRole('link', { name: 'Administração' }).click();
+  await page.getByRole('link', { name: 'Administração', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Administrador Geral' })).toBeVisible();
   await page.getByRole('button', { name: 'Designar' }).click();
   await expect(page.getByText('Administrador designado.')).toBeVisible();
@@ -46,7 +46,7 @@ test('usuário sem permissão envia solicitação e acompanha o estado', async (
     await route.fulfill({ json: 10 });
   });
   await simularSessao(page);
-  await expect(page.getByRole('link', { name: 'Administração' })).toBeHidden();
+  await expect(page.getByRole('link', { name: 'Administração', exact: true })).toBeHidden();
   await page.getByRole('link', { name: 'Solicitar acesso' }).click();
   await page.getByLabel('Justificativa').fill('HML: conferência');
   await page.getByRole('button', { name: 'Enviar solicitação' }).click();
@@ -66,7 +66,7 @@ test('administrador de equipagem decide pedidos e não vê a gestão geral', asy
     await route.fulfill({ status: 204 });
   });
   await simularSessao(page, 'administrador');
-  await page.getByRole('link', { name: 'Administração' }).click();
+  await page.getByRole('link', { name: 'Administração', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Administrador Geral' })).toBeHidden();
   await page.getByRole('listitem').filter({ hasText: 'teste-10' }).getByRole('button', { name: 'Aprovar' }).click();
   await expect(page.getByText(/aprovada · Solicitante teste-10/)).toBeVisible();
@@ -205,7 +205,7 @@ test('histórico apresenta cautelas, devoluções, manutenção e auditoria para
   await page.getByRole('link', { name: 'Histórico operacional' }).click();
   await expect(page.getByRole('row', { name: /Ensaio HML.*parcial/ })).toBeVisible();
   await expect(page.getByRole('row', { name: /cautela-teste.*1 1/ })).toBeVisible();
-  await expect(page.getByText('Aguardando inspeção')).toBeVisible();
+  await expect(page.getByRole('cell', { name: 'Aguardando inspeção', exact: true })).toBeVisible();
   await expect(page.getByRole('row', { name: /operador-hml conferencias INSERT/ })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Imprimir ou salvar relatório em PDF' })).toBeVisible();
 });
@@ -369,7 +369,7 @@ test('Administrador Geral cadastra e vincula militar', async ({ page }) => {
   });
   await simularSessao(page, 'visitante', true);
   await expect(page.getByRole('link', { name: 'Gerar QR de identificação' })).toBeHidden();
-  await page.getByRole('link', { name: 'Administração' }).click();
+  await page.getByRole('link', { name: 'Administração', exact: true }).click();
   await page.getByText('Cadastro de militares', { exact: true }).click();
   await page.getByLabel('Graduação').fill('HML');
   await page.getByLabel('Nome completo').fill('Nome fictício');
@@ -531,7 +531,7 @@ test('Administrador Geral tem consulta filtrada à auditoria', async ({ page }) 
   });
   await simularSessao(page, 'visitante', true);
   await expect(page.getByRole('link', { name: 'Gerar QR de identificação' })).toBeHidden();
-  await page.getByRole('link', { name: 'Administração' }).click();
+  await page.getByRole('link', { name: 'Administração', exact: true }).click();
   await page.getByText('Auditoria geral', { exact: true }).click();
   await page.getByRole('combobox', { name: 'Tipo de registro' }).selectOption('perdas_material');
   await expect(page.getByRole('row', { name: /perdas_material INSERT Sistema/ })).toBeVisible();
@@ -806,7 +806,7 @@ test('leitor interpreta QR de metas e abre a aba da equipagem', async ({ page })
     name: 'qr.gif', mimeType: 'image/gif', buffer: png,
   });
   await expect(page).toHaveURL(new RegExp('preventiva[.]html[?]equipagem=' + id + '#metas$'));
-  await expect(page.getByRole('heading', { name: 'Metas por componente' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Metas da agenda preventiva' })).toBeVisible();
   await page.evaluate(() => sessionStorage.removeItem('cep_supabase_session'));
   await page.goto(destino!);
   await page.getByRole('link', { name: 'Entrar para consultar' }).click();
@@ -814,7 +814,7 @@ test('leitor interpreta QR de metas e abre a aba da equipagem', async ({ page })
   await page.getByLabel('Senha', { exact: true }).fill('senha-ficticia-hml');
   await page.getByRole('button', { name: 'Entrar', exact: true }).click();
   await expect(page).toHaveURL(new RegExp('preventiva[.]html[?]equipagem=' + id + '#metas$'));
-  await expect(page.getByRole('heading', { name: 'Metas por componente' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Metas da agenda preventiva' })).toBeVisible();
 });
 
 test('Qnt sem modelo alimenta apenas M2 e a barra móvel abre a calculadora', async ({ page }) => {

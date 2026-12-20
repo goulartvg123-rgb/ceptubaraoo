@@ -1,0 +1,24 @@
+17.12 (Debian 17.12-0+deb13u1)
+PASSOU cautelas 038/039 em PostgreSQL nativo
+PASSARAM demanda, cautela e inspeção de retorno
+PASSOU supabase/tests/arquivos_missao.sql
+PASSOU supabase/tests/carga_presumida.sql
+PASSOU supabase/tests/fluxo_integrado_acesso.sql
+PASSOU supabase/tests/missao02.sql
+PASSOU supabase/tests/missao05.sql
+ERROR:  Sequencia de carga invalida
+CONTEXT:  PL/pgSQL function gestao.validar_carga() line 1 at RAISE
+SQL statement "insert into gestao.material_carga(material_id,quantidade_anterior,quantidade_nova,tipo,documento,justificativa,ator)
+    values(componente,300,340,'incorporacao','HML 1','HML',ator)"
+PL/pgSQL function inline_code_block line 15 at SQL statement
+FALHOU supabase/tests/plano_dinamico_ajustes.sql (Git)
+PASSOU supabase/tests/plano_dinamico_ajustes.sql (fixture local preexistente)
+PASSOU supabase/tests/plano_dinamico_arquivamento_administrativo.sql
+PASSOU supabase/tests/plano_dinamico_calendario.sql
+PASSOU supabase/tests/plano_dinamico_cobertura.sql
+PASSOU supabase/tests/plano_dinamico_documentos.sql
+PASSOU supabase/tests/plano_dinamico_equipagem_configurada.sql
+PASSOU supabase/tests/plano_dinamico_relatorio_resultados.sql
+PASSOU supabase/tests/plano_dinamico_rotinas.sql
+PASSOU supabase/tests/plano_dinamico_virada.sql
+PASSOU TC06: dois operadores, transações independentes e números 001 e 002

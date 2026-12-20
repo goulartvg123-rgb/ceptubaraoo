@@ -1,0 +1,39 @@
+
+> test:unit
+> node --test tests/unit/*.test.mjs
+
+✔ calendário preserva componentes sem meta e sem mês inicial no retorno do Supabase (1.709576ms)
+✔ classifica inspeções parciais sucessivas sem duplicar saldo (1.253809ms)
+✔ rejeita excesso, quantidade nula e quantidade fracionada (0.401996ms)
+✔ gera lote determinístico e registra dependências sem gravação (8.453617ms)
+✔ recusa duplicatas normalizadas, colisões com catálogo e saldos incoerentes (0.262586ms)
+✔ T01/T02/T22/T37: planejamento e apuração isolam chaves (3.237348ms)
+✔ T19/T20/T21: data de execução, mês sem lançamento e reenvio (0.447314ms)
+✔ T31: retroativo corrige indicadores históricos e conserva as cotas arquivadas (0.224568ms)
+✔ T33–T35: execução repetida pode ultrapassar o universo anual, cada lançamento tem limite (0.235715ms)
+✔ meta inicial de componente incorporado em outubro ocupa apenas os meses de outubro a dezembro (0.215725ms)
+✔ T03: incorporação reativa meta cumprida e inclui outubro aberto (0.260733ms)
+✔ T30: descarga preserva a execução e ajusta somente a cota do mês aberto e as seguintes (0.541466ms)
+✔ T02: outubro aberto zera só as cotas futuras da chave concluída (0.455546ms)
+✔ T04/T05: retorno reativa apenas a cobertura adicional em outubro aberto (0.389417ms)
+✔ RAR distribui exatamente o saldo com o resto nos primeiros meses (1.186868ms)
+✔ REX abate até 20% somente da próxima cota e redistribui acima do limiar (0.224207ms)
+✔ REX redistribui déficit e zera cotas quando o saldo é satisfeito (0.226261ms)
+✔ RME permite distribuir o saldo incluindo o mês corrente aberto (0.142525ms)
+✔ RDC reduz a meta somente pela parcela descarregada ainda não atendida (0.411581ms)
+✔ meta nula e zero não têm percentual e a execução pode exceder a meta (0.183617ms)
+✔ T25–T30 exercitam as distribuições e os exemplos oficiais de descarga (0.280082ms)
+✔ próxima cota zero não absorve excedente e o saldo é redistribuído (0.159601ms)
+ℹ tests 22
+ℹ suites 0
+ℹ pass 22
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 323.544128
+npm notice
+npm notice New major version of npm available! 11.19.1 -> 12.2.3
+npm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.3
+npm notice To update run: npm install -g npm@12.2.3
+npm notice

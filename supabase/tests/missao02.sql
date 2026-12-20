@@ -28,8 +28,8 @@ declare
 begin
   assert not exists(select 1 from pg_proc where pronamespace='public'::regnamespace and prosecdef);
   select usuario_id into strict geral from gestao.administrador_geral;
-  insert into gestao.equipagens(id,codigo,nome,estado)
-  values(eq,'hml-'||eq,'Equipagem fictícia HML','preparacao');
+  insert into gestao.equipagens(id,codigo,nome,estado,prefixo_cautela)
+  values(eq,'hml-'||eq,'Equipagem fictícia HML','preparacao','HMX');
   select id into strict outra from gestao.equipagens where codigo='bote';
   insert into auth.users(id,email,aud,role,is_anonymous)
   select id,'cep-hml-'||id||'@example.invalid','authenticated','authenticated',false
@@ -206,11 +206,8 @@ begin
   assert exists(select 1 from jsonb_array_elements(public.consultar_material_carga(eq)->'materiais') m
     where m->>'id'=ciclo::text and m->>'carga'='18' and m->>'fisico'='15' and m->>'apto'='13');
   assert exists(select 1 from public.consultar_auditoria_equipagem(eq) where tabela='material_carga' and acao='INSERT');
-  begin
-    perform public.consultar_acervo(outra,acervo);
-    raise exception 'Acervo fora da equipagem ficou acessível';
-  exception when insufficient_privilege then null;
-  end;
+  assert not exists(select 1 from public.consultar_acervo(outra,acervo)),
+    'Acervo privado retornado em outra equipagem';
   perform set_config('request.jwt.claims',jsonb_build_object('sub',operador,'role','authenticated')::text,true);
   begin
     perform public.registrar_perda_documentada(eq,gen_random_uuid(),item_cautela,1,'HML-DIEX','JVBERi0xLjQK','HML teste');
