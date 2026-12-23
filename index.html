@@ -137,6 +137,37 @@
     margin-inline-start: auto;
   }
 }
+.pagina-painel-geral .painel-acesso-ilustrado {
+  display: grid;
+  gap: .45rem;
+  width: 100%;
+  justify-items: start;
+}
+.pagina-painel-geral .painel-acesso-ilustrado img,
+.pagina-painel-geral .painel-galeria-equipagem img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  object-fit: contain;
+  background-color: var(--painel-verde);
+  border-radius: .4rem;
+}
+.pagina-painel-geral :is(.painel-acesso-ilustrado, .painel-galeria-equipagem) img[hidden] {
+  display: none;
+}
+.pagina-painel-geral .painel-galeria-equipagem {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  gap: 1rem;
+}
+.pagina-painel-geral .painel-galeria-equipagem figure {
+  min-width: 0;
+  margin: 0;
+}
+.pagina-painel-geral .painel-galeria-equipagem figcaption {
+  margin-top: .4rem;
+}
 </style>
 </head>
 <body class="pagina-painel-geral"><main>

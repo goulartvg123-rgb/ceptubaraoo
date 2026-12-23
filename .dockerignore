@@ -49,3 +49,11 @@
 
 !manutencao/
 !manutencao/*.mjs
+
+!docs/prototipo-visual/brasao-batalhao-cautela.png
+!assets/
+!assets/acervo-cep/
+!assets/acervo-cep/miniaturas/
+!assets/acervo-cep/miniaturas/*.webp
+!assets/acervo-cep/complementares/
+!assets/acervo-cep/complementares/*.webp

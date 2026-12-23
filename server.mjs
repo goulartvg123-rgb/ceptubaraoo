@@ -142,6 +142,15 @@ export function servidor({ privateDir = process.env.CEP_PRIVATE_DIR, autorizar =
         return responder(404);
       }
     }
+    if (/^\/assets\/acervo-cep\/(?:miniaturas|complementares)\/\d{2}_[a-z_]+\.webp$/.test(path)) {
+      try {
+        const conteudo = await readFile(join(root,path.slice(1)));
+        response.setHeader('Content-Type','image/webp');
+        return responder(200,conteudo);
+      } catch {
+        return responder(404);
+      }
+    }
     const filename = path === '/' ? 'index.html' : path.slice(1);
     if (!publicFiles.has(filename)) return responder(404);
     const contentType = /\.m?js$/.test(filename) ? 'text/javascript' : filename.endsWith('.css') ? 'text/css' : 'text/html';

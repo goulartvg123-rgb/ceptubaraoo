@@ -92,6 +92,48 @@ const PainelCEP = (() => {
     if (!equipagens.length) corpo.append(criar('p','empty','Nenhuma equipagem disponível para esta conta.'));
     return sec;
   }
+  const miniaturas = {
+    passadeira:'01_passadeira_aluminio.webp',
+    portada_leve:'02_portada_leve.webp',
+    bailey:'03_ponte_bailey.webp',
+    bote:'04_bote.webp',
+    cordas:'05_secao_cordas.webp',
+  };
+  const complementares = {
+    portada_leve:[
+      ['07_portada_duas_viaturas.webp','Portada Leve com duas viaturas'],
+      ['08_portada_vista_aerea.webp','Vista aérea da Portada Leve'],
+    ],
+    bailey:[['09_bailey_tabuleiro_livre.webp','Tabuleiro livre da Ponte Bailey']],
+    cordas:[['10_capa_anterior_cordas.webp','Composição anterior da Seção de Cordas']],
+    institucional:[
+      ['11_panorama_equipagens.webp','Panorama das equipagens'],
+      ['12_militar_cep.webp','Composição institucional da Companhia de Engenharia de Pontes'],
+    ],
+    bote:[['13_bote_em_navegacao.webp','Bote da CEP em navegação']],
+  };
+  function imagemAcervo(pasta, arquivo, descricao) {
+    const imagem = criar('img');
+    imagem.src = './assets/acervo-cep/' + pasta + '/' + arquivo;
+    imagem.alt = descricao;
+    imagem.loading = 'lazy';
+    imagem.decoding = 'async';
+    imagem.addEventListener('error', () => { imagem.hidden = true; }, { once:true });
+    return imagem;
+  }
+  function galeria(codigo) {
+    if (!Object.hasOwn(complementares,codigo)) return null;
+    const fotos = complementares[codigo];
+    const {sec,corpo} = cartao(codigo==='institucional'?'Companhia de Engenharia de Pontes':'Imagens da equipagem');
+    corpo.classList.add('painel-galeria-equipagem');
+    for (const [arquivo,descricao] of fotos) {
+      const figura = criar('figure');
+      figura.append(imagemAcervo('complementares',arquivo,descricao));
+      figura.append(criar('figcaption','',descricao));
+      corpo.append(figura);
+    }
+    return sec;
+  }
   function acessosRapidos() {
     const atalhos = [
       ['menu-materiais','Conferir material-carga'],
@@ -152,7 +194,12 @@ const PainelCEP = (() => {
       dados.corpo.append(criar('p','empty','Sua conta não possui acesso operacional a esta equipagem.'));
     } else {
       for (const e of equipagens) {
-        const item = linha(e.nome,'',estados[e.estado] || 'Situação não informada',e.estado==='operacional'?'good':e.estado==='validacao'?'warn':'info',link('Ver equipagem','index.html',e.id,null,'btn'));
+        const acesso = link('Ver equipagem','index.html',e.id,null,'btn');
+        if (Object.hasOwn(miniaturas,e.codigo)) {
+          acesso.className = 'painel-acesso-ilustrado';
+          acesso.replaceChildren(imagemAcervo('miniaturas',miniaturas[e.codigo],''),criar('span','btn','Ver equipagem'));
+        }
+        const item = linha(e.nome,'',estados[e.estado] || 'Situação não informada',e.estado==='operacional'?'good':e.estado==='validacao'?'warn':'info',acesso);
         item.append(link('Consultar capacidade de '+e.nome,'capacidade.html',e.id,null,'btn alt'));
         dados.corpo.append(item);
       }
@@ -174,6 +221,8 @@ const PainelCEP = (() => {
       capacidade.classList.add('painel-capacidades-geral');
       destino.replaceChildren(hero,met.area,alertas.sec,capacidade,dados.sec,acessosRapidos());
     }
+    const imagens = galeria(eq ? eq.codigo : 'institucional');
+    if (imagens) destino.append(imagens);
     if (eq && !podePainel) ultima.textContent = 'Última conferência: acesso restrito';
 
     const fontes = escopo.map(async e => {
