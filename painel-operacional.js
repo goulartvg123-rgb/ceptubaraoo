@@ -96,10 +96,10 @@ const PainelCEP = (() => {
     const atalhos = [
       ['menu-materiais','Conferir material-carga'],
       ['menu-capacidade','Consultar capacidades'],
-      ['menu-cautelas','Gerir cautelas e devoluções'],
+      ['menu-cautelas','Gerir cautelas'],
       ['menu-preventiva','Acompanhar manutenção'],
       ['menu-operacao','Consultar registros e relatórios'],
-      ['menu-acervo','Consultar acervo e missões'],
+      ['menu-acervo','Consultar missões e documentos'],
       ['menu-qr','Gerar código QR'],
       ['menu-administracao','Gerir acessos e equipagens'],
     ];
