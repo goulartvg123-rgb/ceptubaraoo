@@ -136,11 +136,18 @@ const PainelCEP = (() => {
     const status = criar('p','cep-main-status',podePainel?'Consultando registros autorizados…':'Sem acesso a registros operacionais neste painel.');
     status.setAttribute('role','status');
     alertas.corpo.append(status);
-    const resto = criar('div','grid');
-    const pilha = criar('div','stack');
-    pilha.append(resumoCapacidade(eq ? [eq] : equipagens, usuario),alertas.sec);
-    resto.append(dados.sec,pilha);
-    destino.replaceChildren(hero,met.area,resto);
+    const capacidade = resumoCapacidade(eq ? [eq] : equipagens, usuario);
+    if (eq) {
+      const resto = criar('div','grid');
+      const pilha = criar('div','stack');
+      pilha.append(capacidade,alertas.sec);
+      resto.append(dados.sec,pilha);
+      destino.replaceChildren(hero,met.area,resto);
+    } else {
+      dados.corpo.classList.add('painel-cartoes-equipagens');
+      capacidade.classList.add('painel-capacidades-geral');
+      destino.replaceChildren(hero,capacidade,met.area,alertas.sec,dados.sec);
+    }
     if (eq && !podePainel) ultima.textContent = 'Última conferência: acesso restrito';
 
     const fontes = escopo.map(async e => {

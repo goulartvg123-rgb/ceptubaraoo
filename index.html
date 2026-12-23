@@ -58,6 +58,30 @@
   flex-wrap: wrap;
   overflow-wrap: anywhere;
 }
+.pagina-painel-geral #painel-operacional :is(.painel-cartoes-equipagens, .painel-capacidades-geral .linhas-capacidade) {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: .75rem;
+}
+.pagina-painel-geral #painel-operacional :is(.painel-cartoes-equipagens > .row, .painel-capacidades-geral .resumo-capacidade-equipagem) {
+  min-width: 0;
+  padding: .75rem;
+  border: 1px solid var(--line);
+  border-radius: .55rem;
+  overflow-wrap: anywhere;
+}
+.pagina-painel-geral #painel-operacional .painel-cartoes-equipagens > .row {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: .45rem;
+}
+.pagina-painel-geral #painel-operacional .painel-cartoes-equipagens .tail {
+  margin-inline: 0;
+}
+.pagina-painel-geral #painel-operacional .painel-capacidades-geral .resumo-capacidade-valores {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr));
+}
 .pagina-painel-geral #painel-operacional .row > div {
   min-width: 0;
 }
