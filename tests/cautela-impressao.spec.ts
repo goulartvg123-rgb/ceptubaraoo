@@ -46,6 +46,13 @@ test('ficha institucional de cautela em A4 paisagem', async ({ page }, teste) =>
     if (total !== 3) await page.getByRole('button', { name: 'Abrir documento' }).click();
     await expect(page.locator('#conteudo-cautela tbody tr')).toHaveCount(total);
     await expect(page.locator('#conteudo-cautela .assinaturas-cautela > div')).toHaveCount(4);
+    const autorizacao = page.locator('#conteudo-cautela .assinaturas-cautela > div')
+      .filter({ hasText: 'Autorizado pelo Chefe da Equipagem (Administrador)' });
+    await expect(autorizacao.getByText('3º Sgt · Nº 009 · Administrador de exemplo')).toBeVisible();
+    await page.emulateMedia({ media: 'print' });
+    await expect(autorizacao.getByText('3º Sgt · Administrador de exemplo')).toBeVisible();
+    await expect(autorizacao.getByText('3º Sgt · Nº 009 · Administrador de exemplo')).toBeHidden();
+    await page.emulateMedia({ media: null });
     await page.evaluate(async () => {
       document.body.classList.add('imprimir-cautela');
       await Promise.all([...document.querySelectorAll<HTMLImageElement>('#conteudo-cautela img')].map(img => img.decode()));

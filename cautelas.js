@@ -33,8 +33,8 @@ function texto(tag, valor) {
   return elemento;
 }
 
-function identidade(pessoa, nomeCompleto = false) {
-  return pessoa ? [pessoa.graduacao, pessoa.numero ? 'Nº ' + pessoa.numero : null,
+function identidade(pessoa, nomeCompleto = false, mostrarNumero = true) {
+  return pessoa ? [pessoa.graduacao, mostrarNumero && pessoa.numero ? 'Nº ' + pessoa.numero : null,
     nomeCompleto ? pessoa.nome_completo || pessoa.nome_guerra : pessoa.nome_guerra || pessoa.nome_completo,
     pessoa.funcao].filter(Boolean).join(' · ')
     : 'Identificação histórica indisponível';
@@ -111,14 +111,21 @@ function montarFicha(conteudo, documento) {
 
   const assinaturas = document.createElement('div');
   assinaturas.className = 'assinaturas-cautela';
-  for (const [pessoa, rotulo] of [
+  for (const [pessoa, rotulo, omitirNumeroNaImpressao] of [
     [recebedor, 'Responsável pelo material / Recebi'],
     [documento.participantes?.entregador, 'Conferi e entreguei'],
-    [documento.participantes?.autorizador, 'Autorizado pelo administrador'],
+    [documento.participantes?.autorizador, 'Autorizado pelo Chefe da Equipagem (Administrador)', true],
     [documento.ultima_devolucao?.conferente, 'Conferência / devolução'],
   ]) {
     const assinatura = document.createElement('div');
-    assinatura.append(texto('strong', rotulo), texto('p', pessoa ? identidade(pessoa, true) : '—'));
+    const identificacao = texto('p', pessoa ? identidade(pessoa, true) : '—');
+    assinatura.append(texto('strong', rotulo), identificacao);
+    if (omitirNumeroNaImpressao && pessoa?.numero) {
+      identificacao.className = 'autorizador-identidade-tela';
+      const impressa = texto('p', identidade(pessoa, true, false));
+      impressa.className = 'autorizador-identidade-impressa';
+      assinatura.append(impressa);
+    }
     assinaturas.append(assinatura);
   }
   const resumo = document.createElement('section');
