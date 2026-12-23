@@ -97,6 +97,46 @@
 .pagina-painel-geral :is(.mast, #lateral, .bottom) :focus-visible {
   outline-color: var(--painel-dourado);
 }
+.pagina-painel-geral .brasao-batalhao-painel {
+  display: block;
+  width: clamp(1.9rem, 5vw, 3.5rem);
+  height: auto;
+  aspect-ratio: 1;
+  object-fit: contain;
+  flex: none;
+}
+.pagina-painel-geral #painel-acessos-rapidos .painel-atalhos {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: .65rem;
+}
+.pagina-painel-geral #painel-acessos-rapidos .btn {
+  justify-content: center;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.pagina-painel-geral #painel-operacional .metric,
+.pagina-painel-geral #painel-operacional .card {
+  background-color: #fff;
+}
+.pagina-painel-geral #painel-alertas .row {
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+}
+@media(max-width: 480px) {
+  .pagina-painel-geral .mast {
+    flex-wrap: wrap;
+    column-gap: .45rem;
+    row-gap: .4rem;
+  }
+  .pagina-painel-geral .mast .brand {
+    flex: 1 1 min(55%, 10rem);
+    min-width: 0;
+  }
+  .pagina-painel-geral .mast .tools {
+    margin-inline-start: auto;
+  }
+}
 </style>
 </head>
 <body class="pagina-painel-geral"><main>

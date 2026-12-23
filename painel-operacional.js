@@ -92,6 +92,28 @@ const PainelCEP = (() => {
     if (!equipagens.length) corpo.append(criar('p','empty','Nenhuma equipagem disponível para esta conta.'));
     return sec;
   }
+  function acessosRapidos() {
+    const atalhos = [
+      ['menu-materiais','Conferir material-carga'],
+      ['menu-capacidade','Consultar capacidades'],
+      ['menu-cautelas','Gerir cautelas e devoluções'],
+      ['menu-preventiva','Acompanhar manutenção'],
+      ['menu-operacao','Consultar registros e relatórios'],
+      ['menu-acervo','Consultar acervo e missões'],
+      ['menu-qr','Gerar código QR'],
+      ['menu-administracao','Gerir acessos e equipagens'],
+    ];
+    const {sec,corpo} = cartao('Acessos rápidos','painel-acessos-rapidos');
+    corpo.classList.add('painel-atalhos');
+    for (const [id, rotulo] of atalhos) {
+      const origem = document.getElementById(id);
+      if (!origem || origem.hidden) continue;
+      const atalho = criar('a','btn alt',rotulo);
+      atalho.href = origem.href;
+      corpo.append(atalho);
+    }
+    return sec;
+  }
   const selecionada = new URL(location.href).searchParams.get('equipagem');
 
   async function carregar({ equipagens, geral, usuario }) {
@@ -110,7 +132,7 @@ const PainelCEP = (() => {
     ]);
     const hero = criar('div',eq && eq.codigo!=='bailey'?'hero eq-sem-foto':'hero');
     const intro = criar('div');
-    intro.append(criar('p','eyebrow',eq ? 'Visão geral da equipagem' : 'Companhia de Engenharia de Pontes'),
+    intro.append(criar('p','eyebrow',eq ? 'Visão geral da equipagem' : 'CIA E Pnt · 4º BE Cmb'),
       criar('h2','',eq?.nome || 'Situação consolidada das equipagens'));
     const ultima = criar('p','sub',eq ? 'Última conferência: consultando' : 'Saldos, manutenção e cautelas das equipagens autorizadas.');
     intro.append(ultima);
@@ -129,7 +151,11 @@ const PainelCEP = (() => {
     } else if (eq) {
       dados.corpo.append(criar('p','empty','Sua conta não possui acesso operacional a esta equipagem.'));
     } else {
-      for (const e of equipagens) dados.corpo.append(linha(e.nome,'',estados[e.estado] || 'Situação não informada',e.estado==='operacional'?'good':e.estado==='validacao'?'warn':'info',link('Ver equipagem','index.html',e.id,null,'btn alt')));
+      for (const e of equipagens) {
+        const item = linha(e.nome,'',estados[e.estado] || 'Situação não informada',e.estado==='operacional'?'good':e.estado==='validacao'?'warn':'info',link('Ver equipagem','index.html',e.id,null,'btn'));
+        item.append(link('Consultar capacidade de '+e.nome,'capacidade.html',e.id,null,'btn alt'));
+        dados.corpo.append(item);
+      }
       if (!equipagens.length) dados.corpo.append(criar('p','empty','Nenhuma equipagem disponível para esta conta.'));
     }
     const alertas = cartao('Alertas e pendências','painel-alertas');
@@ -146,7 +172,7 @@ const PainelCEP = (() => {
     } else {
       dados.corpo.classList.add('painel-cartoes-equipagens');
       capacidade.classList.add('painel-capacidades-geral');
-      destino.replaceChildren(hero,capacidade,met.area,alertas.sec,dados.sec);
+      destino.replaceChildren(hero,met.area,alertas.sec,capacidade,dados.sec,acessosRapidos());
     }
     if (eq && !podePainel) ultima.textContent = 'Última conferência: acesso restrito';
 

@@ -72,6 +72,13 @@ const CEPVisual = (() => {
   contaBotao.hidden = true;
   ferramentas.append(conta,sino,qr,leitor,contaBotao);
   mast.append(menuBotao,brasao,brand,ferramentas);
+  if (document.body.classList.contains('pagina-painel-geral')) {
+    const batalhao = criar('img','brasao-batalhao-painel');
+    batalhao.src = './prototipo-visual/brasao-batalhao-cautela.png';
+    batalhao.alt = 'Brasão do 4º Batalhão de Engenharia de Combate';
+    batalhao.width = batalhao.height = 64;
+    brasao.before(batalhao);
+  }
   const layout = criar('div','layout');
   const lateral = criar('aside');
   lateral.id = 'lateral';
