@@ -143,7 +143,31 @@
   width: 100%;
   justify-items: start;
 }
-.pagina-painel-geral .painel-acesso-ilustrado img,
+.pagina-painel-geral .painel-ilustracao {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background-color: #f2f3ef;
+  border-radius: .4rem;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+}
+.pagina-painel-geral .painel-ilustracao::after {
+  content: '';
+  display: block;
+  width: min(100%, 8.5rem);
+  aspect-ratio: 1;
+  background-image: url('./assets/acervo-cep/miniaturas/00_equipagens_minimalistas.webp');
+  background-size: 300% 200%;
+  background-repeat: no-repeat;
+  background-position: var(--ilustracao-posicao);
+}
+.pagina-painel-geral .painel-ilustracao[data-equipagem="bailey"] { --ilustracao-posicao: 0% 0%; }
+.pagina-painel-geral .painel-ilustracao[data-equipagem="portada"] { --ilustracao-posicao: 50% 0%; }
+.pagina-painel-geral .painel-ilustracao[data-equipagem="passadeira"] { --ilustracao-posicao: 100% 0%; }
+.pagina-painel-geral .painel-ilustracao[data-equipagem="cordas"] { --ilustracao-posicao: 0% 100%; }
+.pagina-painel-geral .painel-ilustracao[data-equipagem="bote"] { --ilustracao-posicao: 50% 100%; }
+.pagina-painel-geral .painel-ilustracao[data-equipagem="motor"] { --ilustracao-posicao: 100% 100%; }
 .pagina-painel-geral .painel-galeria-equipagem img {
   display: block;
   width: 100%;
@@ -153,7 +177,7 @@
   background-color: var(--painel-verde);
   border-radius: .4rem;
 }
-.pagina-painel-geral :is(.painel-acesso-ilustrado, .painel-galeria-equipagem) img[hidden] {
+.pagina-painel-geral .painel-galeria-equipagem img[hidden] {
   display: none;
 }
 .pagina-painel-geral .painel-galeria-equipagem {
