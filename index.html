@@ -207,6 +207,35 @@
 .pagina-painel-geral .cep-grupo-dialogo h3 {
   margin-block: .75rem .3rem;
 }
+.pagina-painel-geral .metric-acessivel {
+  color: inherit;
+  text-decoration: none;
+}
+.pagina-painel-geral .metric-acessivel:hover {
+  background-color: #eef2ee;
+}
+.pagina-painel-geral .metric-acessivel > span::after {
+  content: ' ↗';
+  color: var(--painel-oliva);
+}
+.pagina-painel-geral .cep-acesso-com-simbolo {
+  display: inline-flex;
+  align-items: baseline;
+  gap: .5rem;
+}
+.pagina-painel-geral #lateral .cep-acesso-com-simbolo,
+.pagina-painel-geral .cep-grupo-dialogo .cep-acesso-com-simbolo {
+  display: flex;
+}
+.pagina-painel-geral .cep-simbolo-gestao {
+  flex: none;
+  width: 1.05rem;
+  text-align: center;
+  line-height: 1;
+}
+.pagina-painel-geral #lateral .cep-simbolo-gestao {
+  color: var(--painel-dourado);
+}
 </style>
 </head>
 <body class="pagina-painel-geral"><main>

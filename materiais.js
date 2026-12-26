@@ -13,6 +13,10 @@ let linhasFiltraveis = [];
 const buscaMaterial = el('buscar-material');
 const filtroModelo = el('filtrar-modelo');
 const filtroCondicao = el('filtrar-condicao');
+const condicaoInicial = new URL(location.href).searchParams.get('condicao');
+if ([...filtroCondicao.options].some(opcao => opcao.value === condicaoInicial)) {
+  filtroCondicao.value = condicaoInicial;
+}
 
 function filtrarMateriais() {
   const busca = buscaMaterial.value.toLocaleLowerCase('pt-BR').trim();

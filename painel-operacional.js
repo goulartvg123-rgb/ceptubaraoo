@@ -1,7 +1,7 @@
 const PainelCEP = (() => {
   const destino = document.getElementById('painel-operacional');
   if (!destino) return null;
-  const { criar, link, operavel } = CEPVisual;
+  const { criar, link, operavel, decorarAcesso } = CEPVisual;
   const fmt = new Intl.NumberFormat('pt-BR');
   const data = new Intl.DateTimeFormat('pt-BR',{ timeZone:'America/Sao_Paulo' });
   const ano = Number(new Intl.DateTimeFormat('pt-BR',{year:'numeric',timeZone:'America/Sao_Paulo'}).format(new Date()));
@@ -31,8 +31,12 @@ const PainelCEP = (() => {
   }
   function metricas(definicoes) {
     const area = criar('div','metrics');
-    const slots = definicoes.map(([label,value,tom]) => {
-      const card = criar('article','metric');
+    const slots = definicoes.map(([label,value,tom,href]) => {
+      const card = criar(href ? 'a' : 'article','metric');
+      if (href) {
+        card.href = href;
+        card.classList.add('metric-acessivel');
+      }
       card.style.setProperty('--tone','var(--'+tom+')');
       const valor = criar('strong','',value);
       card.append(criar('span','',label),valor);
@@ -141,6 +145,7 @@ const PainelCEP = (() => {
       if (!origem || origem.hidden) continue;
       const atalho = criar('a','btn alt',rotulo);
       atalho.href = origem.href;
+      decorarAcesso(atalho,new URL(atalho.href).pathname.split('/').pop());
       corpo.append(atalho);
     }
     return sec;
@@ -153,13 +158,22 @@ const PainelCEP = (() => {
     const escopo = eq ? autorizadas.filter(e=>e.id===eq.id) : autorizadas;
     const podePainel = escopo.length > 0;
     const carregando = podePainel ? '…' : 'Restrito';
+    const rota = (pagina, ancora, condicao) => {
+      if (!podePainel) return null;
+      const destino = new URL(link('',pagina,eq?.id,ancora).href);
+      if (condicao) destino.searchParams.set('condicao',condicao);
+      return destino.href;
+    };
     const met = metricas(eq ? [
-      ['Material-carga',carregando,'blue'],['Aptas livres',carregando,'green'],
-      ['Em avaliação e manutenção',carregando,'amber'],['Cautelas abertas',carregando,'red'],
+      ['Material-carga',carregando,'blue',rota('materiais.html')],
+      ['Aptas livres',carregando,'green',rota('materiais.html','filtrar-condicao','apto')],
+      ['Em avaliação e manutenção',carregando,'amber',rota('operacao.html','gestao-manutencao')],
+      ['Cautelas abertas',carregando,'red',rota('cautelas.html','lista-cautelas')],
     ] : [
-      ['Equipagens no seu contexto',fmt.format(equipagens.length),'blue'],
-      ['Materiais cadastrados',carregando,'green'],['Cautelas abertas',carregando,'amber'],
-      ['Unidades em manutenção',carregando,'red'],
+      ['Equipagens no seu contexto',fmt.format(equipagens.length),'blue','#painel-lista-equipagens'],
+      ['Materiais cadastrados',carregando,'green',rota('materiais.html')],
+      ['Cautelas abertas',carregando,'amber',rota('cautelas.html','lista-cautelas')],
+      ['Unidades em manutenção',carregando,'red',rota('operacao.html','gestao-manutencao')],
     ]);
     const hero = criar('div',eq && eq.codigo!=='bailey'?'hero eq-sem-foto':'hero');
     const intro = criar('div');
@@ -177,7 +191,7 @@ const PainelCEP = (() => {
     }
     hero.append(intro);
     if (eq) hero.append(criar('span','pill info',estados[eq.estado] || 'Situação não informada'));
-    const dados = cartao(eq ? 'Acessos da equipagem' : 'Situação das equipagens');
+    const dados = cartao(eq ? 'Acessos da equipagem' : 'Situação das equipagens',eq ? null : 'painel-lista-equipagens');
     dados.corpo.classList.add('rows');
     if (eq && podePainel) {
       dados.corpo.append(
@@ -187,6 +201,10 @@ const PainelCEP = (() => {
         linha('Cautelas','Emissões e devoluções',null,null,link('Abrir cautelas','cautelas.html',eq.id,null,'btn alt')),
         linha('Acervo e empregos','Documentos e missões',null,null,link('Abrir acervo','acervo.html',eq.id,null,'btn alt')),
         linha('Histórico e relatórios','Registros operacionais e impressão',null,null,link('Abrir histórico','operacao.html',eq.id,null,'btn alt')));
+      for (const item of dados.corpo.children) {
+        const a = item.querySelector('a');
+        decorarAcesso(item.querySelector('strong'),new URL(a.href).pathname.split('/').pop());
+      }
     } else if (eq) {
       dados.corpo.append(criar('p','empty','Sua conta não possui acesso operacional a esta equipagem.'));
     } else {

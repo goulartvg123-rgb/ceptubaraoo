@@ -19,6 +19,24 @@ const CEPVisual = (() => {
     if (texto !== undefined) el.textContent = texto;
     return el;
   };
+  const simbolosGestao = {
+    'solicitacoes.html':'＋',
+    'materiais.html':'▤',
+    'capacidade.html':'▦',
+    'cautelas.html':'⇄',
+    'operacao.html':'◷',
+    'preventiva.html':'◇',
+    'acervo.html':'▱',
+    'administracao.html':'⚙︎',
+    'identificacao.html':'⊞',
+  };
+  function decorarAcesso(elemento, pagina) {
+    if (!Object.hasOwn(simbolosGestao,pagina) || elemento.querySelector('.cep-simbolo-gestao')) return;
+    const simbolo = criar('span','cep-simbolo-gestao',simbolosGestao[pagina]);
+    simbolo.setAttribute('aria-hidden','true');
+    elemento.classList.add('cep-acesso-com-simbolo');
+    elemento.prepend(simbolo);
+  }
   function url(pagina, eq, alvo) {
     const destino = new URL('./' + pagina, location.href);
     if (eq) destino.searchParams.set('equipagem',eq);
@@ -160,6 +178,11 @@ const CEPVisual = (() => {
     }
     if (!qr.hidden) linksMenu.push(link('Gerar QR de identificação','identificacao.html'));
     if (podeAdministrar) linksMenu.push(link('Administração','administracao.html'));
+    if (painelGeral) {
+      for (const a of [...(menuExistente?.querySelectorAll('a') || []),...linksMenu]) {
+        decorarAcesso(a,new URL(a.href).pathname.split('/').pop());
+      }
+    }
     nav.replaceChildren(criar('div','nav-heading','Principal'),principal);
     if (grupoEq.length) nav.append(criar('div','nav-heading','Equipagens'),...grupoEq);
     if (menuExistente) {
@@ -219,5 +242,5 @@ const CEPVisual = (() => {
     CEP.user().then(usuario => { usuarioAtual = usuario; desenhar(); }).catch(()=>{});
   }
 
-  return { criar, link, atualizar, operavel, contexto };
+  return { criar, link, atualizar, operavel, contexto, decorarAcesso };
 })();
