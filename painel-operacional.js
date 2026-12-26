@@ -167,6 +167,14 @@ const PainelCEP = (() => {
       criar('h2','',eq?.nome || 'Situação consolidada das equipagens'));
     const ultima = criar('p','sub',eq ? 'Última conferência: consultando' : 'Saldos, manutenção e cautelas das equipagens autorizadas.');
     intro.append(ultima);
+    if (!eq) {
+      hero.classList.add('hero-com-brasao');
+      const brasao = criar('img','brasao-tubarao-capa');
+      brasao.src = './prototipo-visual/brasao-cep-transparente.png';
+      brasao.alt = 'Brasão da Companhia de Engenharia de Pontes — Tubarão';
+      brasao.width = brasao.height = 64;
+      hero.append(brasao);
+    }
     hero.append(intro);
     if (eq) hero.append(criar('span','pill info',estados[eq.estado] || 'Situação não informada'));
     const dados = cartao(eq ? 'Acessos da equipagem' : 'Situação das equipagens');

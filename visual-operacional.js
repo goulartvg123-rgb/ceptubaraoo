@@ -2,6 +2,7 @@ const CEPVisual = (() => {
   const main = document.querySelector('main');
   if (!main) return null;
   const rota = location.pathname.split('/').pop();
+  const painelGeral = document.body.classList.contains('pagina-painel-geral');
   const menuExistente = document.getElementById('menu-conta');
   const telaMovel = matchMedia('(max-width:760px)');
   const rotas = {
@@ -72,12 +73,12 @@ const CEPVisual = (() => {
   contaBotao.hidden = true;
   ferramentas.append(conta,sino,qr,leitor,contaBotao);
   mast.append(menuBotao,brasao,brand,ferramentas);
-  if (document.body.classList.contains('pagina-painel-geral')) {
+  if (painelGeral) {
     const batalhao = criar('img','brasao-batalhao-painel');
     batalhao.src = './prototipo-visual/brasao-batalhao-cautela.png';
     batalhao.alt = 'Brasão do 4º Batalhão de Engenharia de Combate';
     batalhao.width = batalhao.height = 64;
-    brasao.before(batalhao);
+    brasao.replaceWith(batalhao);
   }
   const layout = criar('div','layout');
   const lateral = criar('aside');
@@ -181,7 +182,20 @@ const CEPVisual = (() => {
       mobile.append(capacidade);
     }
     const mais = botao('Mais');
-    mais.addEventListener('click',() => abrir('Mais',...grupoEq.map(a=>a.cloneNode(true)),...linksMenu.map(a=>a.cloneNode(true))));
+    mais.addEventListener('click', () => {
+      if (!painelGeral) {
+        abrir('Mais',...grupoEq.map(a=>a.cloneNode(true)),...linksMenu.map(a=>a.cloneNode(true)));
+        return;
+      }
+      const secoes = [];
+      for (const [nome, links] of [['Equipagens',grupoEq],['Gestão',linksMenu]]) {
+        if (!links.length) continue;
+        const grupo = criar('section','cep-grupo-dialogo');
+        grupo.append(criar('h3','',nome),...links.map(a=>a.cloneNode(true)));
+        secoes.push(grupo);
+      }
+      abrir('Mais',...secoes);
+    });
     mobile.append(mais);
     mobile.hidden = false;
   }
