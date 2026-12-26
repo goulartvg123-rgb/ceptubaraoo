@@ -145,7 +145,7 @@
 }
 .pagina-painel-geral .painel-ilustracao {
   width: 100%;
-  aspect-ratio: 16 / 9;
+  min-height: 6rem;
   background-color: #f2f3ef;
   border-radius: .4rem;
   overflow: hidden;
@@ -155,7 +155,7 @@
 .pagina-painel-geral .painel-ilustracao::after {
   content: '';
   display: block;
-  width: min(100%, 8.5rem);
+  width: min(100%, 6rem);
   aspect-ratio: 1;
   background-image: url('./assets/acervo-cep/miniaturas/00_equipagens_minimalistas.webp');
   background-size: 300% 200%;
